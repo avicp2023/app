@@ -827,6 +827,41 @@ public class MainActivity extends Activity {
         return CategoryColorPalette.colorForIndex(index);
     }
 
+    private void addDonutSection(LinearLayout parent,List<BudgetDb.CategoryTotal> totals) {
+        if(totals.isEmpty()) {
+            parent.addView(emptyMessage("אין הוצאות להצגה בחודש זה."));
+            return;
+        }
+        long total=0;
+        for(BudgetDb.CategoryTotal item:totals) total+=item.total;
+        LinearLayout c=card();
+        c.addView(new DonutChartView(this,totals,total),
+                params(-1,screenWidthDp()<360?190:214,0,0,0,8));
+        for(int i=0;i<totals.size();i++) {
+            BudgetDb.CategoryTotal item=totals.get(i);
+            LinearLayout line=row();
+            View dot=new View(this);
+            GradientDrawable marker=new GradientDrawable();
+            marker.setShape(GradientDrawable.OVAL);
+            marker.setColor(donutColor(i));
+            dot.setBackground(marker);
+            line.addView(dot,params(11,11,0,0,0,0));
+            TextView categoryName=text(item.icon+" "+item.name,12,Color.rgb(29,67,119),true);
+            categoryName.setMaxLines(1);
+            categoryName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            line.addView(categoryName,new LinearLayout.LayoutParams(0,-2,1));
+            double pct=total<=0?0:(item.total*100.0/total);
+            TextView categoryValue=text(String.format(Locale.US,"%.1f%%",pct)+" · "+money(item.total),
+                    11,Color.rgb(45,92,158),true);
+            categoryValue.setMaxLines(1);
+            categoryValue.setAutoSizeTextTypeUniformWithConfiguration(
+                    9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            line.addView(categoryValue);
+            c.addView(line,params(-1,-2,0,6,0,0));
+        }
+        parent.addView(c,params(-1,-2,0,0,0,12));
+    }
+
     private static class CategoryComparison {
         String name,icon;
         long current,previous;
