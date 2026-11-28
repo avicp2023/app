@@ -14,11 +14,6 @@ public final class DonutChartView extends View {
     private final List<BudgetDb.CategoryTotal> totals;
     private final long totalAmount;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int[] palette = {
-            0xFF1F67D2, 0xFF8DBBFF, 0xFF174F9E, 0xFF3D86DF,
-            0xFF6DA8E8, 0xFF2A78D1, 0xFF588FD0
-    };
-
     public DonutChartView(Context context, List<BudgetDb.CategoryTotal> totals, long totalAmount) {
         super(context);
         this.totals = totals;
@@ -44,7 +39,7 @@ public final class DonutChartView extends View {
             BudgetDb.CategoryTotal item=totals.get(i);
             float sweep=(float)(item.total*360.0/totalAmount);
             if(sweep<=0)continue;
-            paint.setColor(palette[i%palette.length]);
+            paint.setColor(CategoryColorPalette.colorForIndex(i));
             canvas.drawArc(bounds,start,sweep,false,paint);
             start+=sweep;
         }

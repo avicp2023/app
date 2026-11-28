@@ -25,8 +25,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     private BudgetDb db;
@@ -757,11 +759,15 @@ public class MainActivity extends Activity {
     private void renderStatistics() {
         LinearLayout b=body();
         LocalDate today=LocalDate.now();
-        String ms=today.withDayOfMonth(1).toString(), me=today.withDayOfMonth(today.lengthOfMonth()).toString();
-        String ys=today.withDayOfYear(1).toString(), ye=today.withDayOfYear(today.lengthOfYear()).toString();
-        long monthIncome=db.sumIncludingRecurringForecast("INCOME",ms,me);
-        long monthExpense=db.sumIncludingRecurringForecast("EXPENSE",ms,me);
-        List<BudgetDb.CategoryTotal> monthExpenseCategories=db.categoryTotalsIncludingRecurringForecast(ms,me,"EXPENSE");
+        LocalDate monthStart=today.withDayOfMonth(1);
+        LocalDate monthEnd=today.withDayOfMonth(today.lengthOfMonth());
+        LocalDate yearStart=today.withDayOfYear(1);
+        LocalDate yearEnd=today.withDayOfYear(today.lengthOfYear());
+        long monthIncome=db.sumIncludingRecurringForecast("INCOME",monthStart.toString(),monthEnd.toString());
+        long monthExpense=db.sumIncludingRecurringForecast("EXPENSE",monthStart.toString(),monthEnd.toString());
+        List<BudgetDb.CategoryTotal> monthExpenseCategories=
+                db.categoryTotalsIncludingRecurringForecast(monthStart.toString(),monthEnd.toString(),"EXPENSE");
+
         addText(b,"סטטיסטיקה",22,Color.rgb(18,45,86),true,0,3);
         addText(b,"סיכום התנהלות כספית לפי תקופה וקטגוריה",12,Color.rgb(103,122,148),false,0,14);
         addText(b,"החודש הנוכחי",16,Color.rgb(18,45,86),true,0,8);
@@ -769,51 +775,147 @@ public class MainActivity extends Activity {
                 summaryCard("הכנסות",monthIncome,"↗",Color.rgb(53,130,111)),
                 summaryCard("הוצאות",monthExpense,"↘",Color.rgb(177,91,103)),8);
         long net=monthIncome-monthExpense;
-        b.addView(infoCard("מאזן החודש",money(net),net>=0?Color.rgb(53,130,111):Color.rgb(177,91,103)),params(-1,-2,0,0,0,14));
+        b.addView(infoCard("מאזן החודש",money(net),
+                net>=0?Color.rgb(53,130,111):Color.rgb(177,91,103)),params(-1,-2,0,0,0,14));
+
         addText(b,"חלוקת הוצאות לפי קטגוריה – החודש",16,Color.rgb(18,45,86),true,0,8);
         addDonutSection(b,monthExpenseCategories);
+
+        // Compare the same elapsed number of calendar days in both months,
+        // so an incomplete current month is not compared with a complete previous month.
+        LocalDate previousMonth=today.minusMonths(1);
+        LocalDate previousStart=previousMonth.withDayOfMonth(1);
+        int comparisonDay=Math.min(today.getDayOfMonth(),previousStart.lengthOfMonth());
+        LocalDate currentPeriodEnd=today;
+        LocalDate previousPeriodEnd=previousStart.withDayOfMonth(comparisonDay);
+
+        List<BudgetDb.CategoryTotal> currentExpenses=db.categoryTotalsIncludingRecurringForecast(
+                monthStart.toString(),currentPeriodEnd.toString(),"EXPENSE");
+        List<BudgetDb.CategoryTotal> previousExpenses=db.categoryTotalsIncludingRecurringForecast(
+                previousStart.toString(),previousPeriodEnd.toString(),"EXPENSE");
+        List<BudgetDb.CategoryTotal> currentIncomes=db.categoryTotalsIncludingRecurringForecast(
+                monthStart.toString(),currentPeriodEnd.toString(),"INCOME");
+        List<BudgetDb.CategoryTotal> previousIncomes=db.categoryTotalsIncludingRecurringForecast(
+                previousStart.toString(),previousPeriodEnd.toString(),"INCOME");
+
+        addText(b,"השוואה לחודש הקודם",18,Color.rgb(18,45,86),true,0,4);
+        DateTimeFormatter shortDate=DateTimeFormatter.ofPattern("dd/MM");
+        addText(b,"אותו טווח ימים: "+monthStart.format(shortDate)+"–"+currentPeriodEnd.format(shortDate)+
+                " לעומת "+previousStart.format(shortDate)+"–"+previousPeriodEnd.format(shortDate),
+                11,Color.rgb(103,122,148),false,0,10);
+
+        addText(b,"הוצאות לפי קטגוריה",15,Color.rgb(18,45,86),true,0,6);
+        addMonthlyCategoryComparison(b,currentExpenses,previousExpenses,"EXPENSE");
+        addText(b,"הכנסות לפי קטגוריה",15,Color.rgb(18,45,86),true,0,10);
+        addMonthlyCategoryComparison(b,currentIncomes,previousIncomes,"INCOME");
+
         addText(b,"מתחילת השנה",16,Color.rgb(18,45,86),true,0,8);
         addSummaryPair(b,
-                summaryCard("הכנסות",db.sum("INCOME",ys,ye),"↗",Color.rgb(53,130,111)),
-                summaryCard("הוצאות",db.sum("EXPENSE",ys,ye),"↘",Color.rgb(177,91,103)),14);
+                summaryCard("הכנסות",db.sum("INCOME",yearStart.toString(),yearEnd.toString()),"↗",Color.rgb(53,130,111)),
+                summaryCard("הוצאות",db.sum("EXPENSE",yearStart.toString(),yearEnd.toString()),"↘",Color.rgb(177,91,103)),14);
         addText(b,"הוצאות לפי קטגוריה – החודש",16,Color.rgb(18,45,86),true,0,8);
         addBreakdown(b,monthExpenseCategories,"EXPENSE");
         addText(b,"הכנסות לפי קטגוריה – החודש",16,Color.rgb(18,45,86),true,0,8);
-        addBreakdown(b,db.categoryTotalsIncludingRecurringForecast(ms,me,"INCOME"),"INCOME");
+        addBreakdown(b,db.categoryTotalsIncludingRecurringForecast(monthStart.toString(),monthEnd.toString(),"INCOME"),"INCOME");
         addText(b,"הוצאות לפי קטגוריה – השנה",16,Color.rgb(18,45,86),true,0,8);
-        addBreakdown(b,db.categoryTotals(ys,ye,"EXPENSE"),"EXPENSE");
-        addText(b,"הסכומים החודשיים כוללים גם חיובים מחזוריים שצפויים בהמשך החודש.",11,Color.rgb(103,122,148),false,0,12);
+        addBreakdown(b,db.categoryTotals(yearStart.toString(),yearEnd.toString(),"EXPENSE"),"EXPENSE");
+        addText(b,"הסכומים החודשיים כוללים גם חיובים מחזוריים שצפויים בהמשך החודש.",
+                11,Color.rgb(103,122,148),false,0,12);
     }
 
     private int donutColor(int index) {
-        int[] colors={Color.rgb(31,103,210),Color.rgb(90,146,219),Color.rgb(26,83,166),Color.rgb(17,55,115),Color.rgb(63,129,213),Color.rgb(114,171,230),Color.rgb(31,103,210)};
-        return colors[index%colors.length];
+        return CategoryColorPalette.colorForIndex(index);
     }
 
-    private void addDonutSection(LinearLayout parent,List<BudgetDb.CategoryTotal> totals) {
-        if(totals.isEmpty()){parent.addView(emptyMessage("אין הוצאות להצגה בחודש זה."));return;}
-        long total=0;for(BudgetDb.CategoryTotal item:totals)total+=item.total;
-        LinearLayout c=card();
-        c.addView(new DonutChartView(this,totals,total),params(-1,screenWidthDp()<360?190:214,0,0,0,8));
-        for(int i=0;i<totals.size();i++){
-            BudgetDb.CategoryTotal item=totals.get(i);
-            LinearLayout line=row();
-            View dot=new View(this);
-            GradientDrawable marker=new GradientDrawable();marker.setShape(GradientDrawable.OVAL);marker.setColor(donutColor(i));
-            dot.setBackground(marker);
-            line.addView(dot,params(11,11,0,0,0,0));
-            TextView categoryName=text(item.icon+" "+item.name,12,Color.rgb(29,67,119),true);
-            categoryName.setMaxLines(1);
-            categoryName.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            line.addView(categoryName,new LinearLayout.LayoutParams(0,-2,1));
-            double pct=total<=0?0:(item.total*100.0/total);
-            TextView categoryValue=text(String.format(Locale.US,"%.1f%%",pct)+" · "+money(item.total),11,Color.rgb(45,92,158),true);
-            categoryValue.setMaxLines(1);
-            categoryValue.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-            line.addView(categoryValue);
-            c.addView(line,params(-1,-2,0,6,0,0));
+    private static class CategoryComparison {
+        String name,icon;
+        long current,previous;
+        CategoryComparison(String name,String icon){this.name=name;this.icon=icon;}
+    }
+
+    private List<CategoryComparison> mergeCategoryComparisons(
+            List<BudgetDb.CategoryTotal> current,
+            List<BudgetDb.CategoryTotal> previous,
+            String type) {
+        Map<String,CategoryComparison> merged=new LinkedHashMap<>();
+        for(BudgetDb.Category category:db.categories(type)) {
+            String key=category.name+"::"+category.icon;
+            merged.put(key,new CategoryComparison(category.name,category.icon));
         }
-        parent.addView(c,params(-1,-2,0,0,0,12));
+        for(BudgetDb.CategoryTotal item:previous) {
+            String key=item.name+"::"+item.icon;
+            CategoryComparison value=merged.get(key);
+            if(value==null){value=new CategoryComparison(item.name,item.icon);merged.put(key,value);}
+            value.previous=item.total;
+        }
+        for(BudgetDb.CategoryTotal item:current) {
+            String key=item.name+"::"+item.icon;
+            CategoryComparison value=merged.get(key);
+            if(value==null){value=new CategoryComparison(item.name,item.icon);merged.put(key,value);}
+            value.current=item.total;
+        }
+        List<CategoryComparison> result=new ArrayList<>(merged.values());
+        result.sort((a,b)->{
+            int byCurrent=Long.compare(b.current,a.current);
+            return byCurrent!=0?byCurrent:Long.compare(b.previous,a.previous);
+        });
+        return result;
+    }
+
+    private void addMonthlyCategoryComparison(LinearLayout parent,
+            List<BudgetDb.CategoryTotal> current,
+            List<BudgetDb.CategoryTotal> previous,
+            String type) {
+        List<CategoryComparison> items=mergeCategoryComparisons(current,previous,type);
+        if(items.isEmpty()) {
+            parent.addView(emptyMessage("אין קטגוריות להצגה."));
+            return;
+        }
+        LinearLayout container=card();
+        boolean income="INCOME".equals(type);
+        for(int i=0;i<items.size();i++) {
+            CategoryComparison item=items.get(i);
+            LinearLayout entry=new LinearLayout(this);
+            entry.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout titleLine=row();
+            TextView name=text((item.icon==null?"":item.icon+" ")+item.name,13,Color.rgb(29,67,119),true);
+            name.setMaxLines(1);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            titleLine.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+            TextView currentAmount=text(money(item.current),14,Color.rgb(18,45,86),true);
+            currentAmount.setMaxLines(1);
+            titleLine.addView(currentAmount);
+            entry.addView(titleLine);
+
+            LinearLayout details=row();
+            TextView previousAmount=text("בחודש הקודם: "+money(item.previous),11,Color.rgb(103,122,148),false);
+            details.addView(previousAmount,new LinearLayout.LayoutParams(0,-2,1));
+            long difference=item.current-item.previous;
+            int changeColor=Color.rgb(103,122,148);
+            String changeText;
+            if(item.previous==0 && item.current==0) {
+                changeText="ללא פעילות בשני החודשים";
+            } else if(item.previous==0) {
+                changeText="חדש החודש";
+                changeColor=income?Color.rgb(53,130,111):Color.rgb(177,91,103);
+            } else {
+                double percent=difference*100.0/item.previous;
+                String direction=difference>0?"עלייה":difference<0?"ירידה":"ללא שינוי";
+                changeText=difference==0?"ללא שינוי (0%)":
+                        direction+" "+money(Math.abs(difference))+" ("+
+                        String.format(Locale.US,"%+.1f%%",percent)+")";
+                if(difference>0)changeColor=income?Color.rgb(53,130,111):Color.rgb(177,91,103);
+                else if(difference<0)changeColor=income?Color.rgb(177,91,103):Color.rgb(53,130,111);
+            }
+            TextView change=text(changeText,11,changeColor,true);
+            change.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+            change.setMaxLines(2);
+            details.addView(change);
+            entry.addView(details,params(-1,-2,0,3,0,0));
+            container.addView(entry,params(-1,-2,0,4,0,4));
+            if(i<items.size()-1)addDivider(container);
+        }
+        parent.addView(container,params(-1,-2,0,0,0,10));
     }
 
     private void addBreakdown(LinearLayout parent,List<BudgetDb.CategoryTotal> totals,String type) {
