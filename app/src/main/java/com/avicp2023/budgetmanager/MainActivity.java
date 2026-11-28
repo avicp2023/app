@@ -519,6 +519,8 @@ public class MainActivity extends Activity {
         Spinner mode;
         EditText endDate;
         EditText months;
+        TextView endDateLabel;
+        TextView monthsLabel;
         TextView preview;
     }
 
@@ -529,20 +531,26 @@ public class MainActivity extends Activity {
         controls.endDate.setTextDirection(View.TEXT_DIRECTION_LTR);
         controls.months=edit("מספר חודשים (למשל 2)",InputType.TYPE_CLASS_NUMBER);
         controls.months.setTextDirection(View.TEXT_DIRECTION_LTR);
+        controls.endDateLabel=fieldLabel("תאריך סיום");
+        controls.monthsLabel=fieldLabel("משך בחודשים");
         controls.preview=text("",11,Color.rgb(37,137,82),true);
         form.addView(fieldLabel("אופן סיום ההוראה"));
         form.addView(controls.mode);
-        form.addView(fieldLabel("תאריך סיום"));
+        form.addView(controls.endDateLabel);
         form.addView(controls.endDate);
-        form.addView(fieldLabel("משך בחודשים"));
+        form.addView(controls.monthsLabel);
         form.addView(controls.months);
         form.addView(controls.preview);
+        controls.endDateLabel.setVisibility(View.GONE);
         controls.endDate.setVisibility(View.GONE);
+        controls.monthsLabel.setVisibility(View.GONE);
         controls.months.setVisibility(View.GONE);
         controls.preview.setVisibility(View.GONE);
         controls.mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onItemSelected(android.widget.AdapterView<?> p,View v,int position,long id){
+                controls.endDateLabel.setVisibility(position==1?View.VISIBLE:View.GONE);
                 controls.endDate.setVisibility(position==1?View.VISIBLE:View.GONE);
+                controls.monthsLabel.setVisibility(position==2?View.VISIBLE:View.GONE);
                 controls.months.setVisibility(position==2?View.VISIBLE:View.GONE);
                 controls.preview.setVisibility(position==2?View.VISIBLE:View.GONE);
                 refreshDurationPreview(controls,anchorDate);
