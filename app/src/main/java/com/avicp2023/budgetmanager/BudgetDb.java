@@ -243,7 +243,7 @@ public class BudgetDb extends SQLiteOpenHelper {
 
     public List<CategoryTotal> categoryTotalsIncludingRecurringForecast(String start,String end,String type) {
         Map<String,CategoryTotal> totals=new LinkedHashMap<>();
-        for(CategoryTotal item:categoryTotals(start,end,type))totals.put(item.name+"\u0000"+item.icon,item);
+        for(CategoryTotal item:categoryTotals(start,end,type))totals.put(item.name+"::"+item.icon,item);
         LocalDate from=LocalDate.parse(start), until=LocalDate.parse(end);
         for(RecurringRule rule:recurringRules()) {
             if(!rule.active || !type.equals(rule.type))continue;
@@ -252,7 +252,7 @@ public class BudgetDb extends SQLiteOpenHelper {
             LocalDate limit=ruleEnd.isBefore(until)?ruleEnd:until;
             while(!due.isAfter(limit)) {
                 if(!due.isBefore(from) && !hasRecurringTransaction(rule.id,due.toString())) {
-                    String key=rule.categoryName+"\u0000"+rule.categoryIcon;
+                    String key=rule.categoryName+"::"+rule.categoryIcon;
                     CategoryTotal item=totals.get(key);
                     if(item==null){item=new CategoryTotal(rule.categoryName,rule.categoryIcon,0);totals.put(key,item);}
                     item.total+=rule.amount;
