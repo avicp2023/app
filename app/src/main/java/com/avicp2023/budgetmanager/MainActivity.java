@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        getWindow().setStatusBarColor(Color.rgb(31,42,61));
+        getWindow().setStatusBarColor(Color.rgb(51,46,82));
         getWindow().setNavigationBarColor(Color.rgb(255,255,255));
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         db = new BudgetDb(this);
@@ -101,19 +101,19 @@ public class MainActivity extends Activity {
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         screen.setPadding(dp(24),dp(36),dp(24),dp(24));
-        screen.setBackgroundColor(Color.rgb(243,245,249));
+        screen.setBackgroundColor(Color.rgb(243,241,248));
 
         LinearLayout panel=card();
         panel.setPadding(dp(24),dp(24),dp(24),dp(24));
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView logo=text("₪",30,Color.WHITE,true);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(rounded(Color.rgb(190,126,78),20));
+        logo.setBackground(rounded(Color.rgb(130,116,184),20));
         panel.addView(logo,params(68,68,0,0,0,16));
-        TextView title=text("האפליקציה נעולה",21,Color.rgb(40,52,72),true);
+        TextView title=text("האפליקציה נעולה",21,Color.rgb(51,46,82),true);
         title.setGravity(Gravity.CENTER);
         panel.addView(title,params(-1,-2,0,0,0,6));
-        TextView subtitle=text("הזן את קוד ה-PIN כדי להמשיך",13,Color.rgb(117,129,145),false);
+        TextView subtitle=text("הזן את קוד ה-PIN כדי להמשיך",13,Color.rgb(119,115,134),false);
         subtitle.setGravity(Gravity.CENTER);
         panel.addView(subtitle,params(-1,-2,0,0,0,18));
 
@@ -122,11 +122,11 @@ public class MainActivity extends Activity {
         CheckBox reveal=new CheckBox(this);
         reveal.setText("הצג ספרות בזמן ההקלדה");
         reveal.setTextSize(12);
-        reveal.setTextColor(Color.rgb(89,102,128));
-        reveal.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(190,126,78)));
+        reveal.setTextColor(Color.rgb(111,103,148));
+        reveal.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(130,116,184)));
         reveal.setOnCheckedChangeListener((button,checked)->setPinFieldVisible(pinField,checked));
         panel.addView(reveal,params(-1,-2,0,0,0,10));
-        TextView unlock=(TextView)actionButton("פתיחת האפליקציה",Color.rgb(190,126,78),()->unlockWithPin(pinField));
+        TextView unlock=(TextView)actionButton("פתיחת האפליקציה",Color.rgb(130,116,184),()->unlockWithPin(pinField));
         panel.addView(unlock,params(-1,48,0,0,0,0));
         pinField.setOnEditorActionListener((v,actionId,event)->{unlockWithPin(pinField);return true;});
         screen.addView(panel,new LinearLayout.LayoutParams(-1,-2));
@@ -180,15 +180,15 @@ public class MainActivity extends Activity {
         CheckBox reveal=new CheckBox(this);
         reveal.setText("הצג ספרות בזמן ההקלדה");
         reveal.setTextSize(12);
-        reveal.setTextColor(Color.rgb(89,102,128));
-        reveal.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(190,126,78)));
+        reveal.setTextColor(Color.rgb(111,103,148));
+        reveal.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(130,116,184)));
         reveal.setOnCheckedChangeListener((button,checked)->{
             if(currentField!=null)setPinFieldVisible(currentField,checked);
             setPinFieldVisible(newPin,checked);
             setPinFieldVisible(confirm,checked);
         });
         form.addView(reveal,params(-1,-2,0,dp(8),0,0));
-        addText(form,"הזן את אותו הקוד בשני השדות. אפשר להציג את הספרות כדי לוודא שהן זהות.",11,Color.rgb(117,129,145),false,4,4);
+        addText(form,"הזן את אותו הקוד בשני השדות. אפשר להציג את הספרות כדי לוודא שהן זהות.",11,Color.rgb(119,115,134),false,4,4);
 
         showFormDialog(alreadyEnabled?"שינוי קוד PIN":"הפעלת נעילה עם PIN",form,"שמירה",()->{
             if(alreadyEnabled&&!pinSecurity.verifyPin(currentField.getText().toString())) {
@@ -250,28 +250,33 @@ public class MainActivity extends Activity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackgroundColor(Color.rgb(243,245,249));
+        root.setBackgroundColor(Color.rgb(243,241,248));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(18), dp(14), dp(18), dp(12));
+        int compactWidth = screenWidthDp();
+        int headerSide = compactWidth < 360 ? 12 : compactWidth < 400 ? 15 : 18;
+        header.setPadding(dp(headerSide), dp(12), dp(headerSide), dp(10));
         GradientDrawable headerBackground = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.rgb(31,42,61), Color.rgb(65,82,119)});
+                new int[]{Color.rgb(51,46,82), Color.rgb(130,116,184)});
         header.setBackground(headerBackground);
-        TextView mark = text("₪", 25, Color.WHITE, true);
+        TextView mark = text("₪", screenWidthDp() < 360 ? 22 : 25, Color.WHITE, true);
         mark.setGravity(Gravity.CENTER);
-        GradientDrawable badge = rounded(Color.rgb(190,126,78), 14);
+        GradientDrawable badge = rounded(Color.rgb(130,116,184), 14);
         mark.setBackground(badge);
         mark.setPadding(dp(11),dp(7),dp(11),dp(7));
         header.addView(mark);
         LinearLayout titleBox = new LinearLayout(this);
         titleBox.setOrientation(LinearLayout.VERTICAL);
-        titleBox.setPadding(dp(12),0,0,0);
-        titleBox.addView(text("ניהול תקציב",20,Color.WHITE,true));
-        titleBox.addView(text("הכסף שלך, בשליטה שלך",11,Color.rgb(211,219,233),false));
+        titleBox.setPadding(dp(screenWidthDp() < 360 ? 8 : 12),0,0,0);
+        titleBox.addView(text("ניהול תקציב",screenWidthDp() < 360 ? 18 : 20,Color.WHITE,true));
+        TextView tagline = text("הכסף שלך, בשליטה שלך",11,Color.rgb(236,232,246),false);
+        if (screenWidthDp() < 360) tagline.setVisibility(View.GONE);
+        titleBox.addView(tagline);
         header.addView(titleBox, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView date = text(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),12,Color.rgb(224,230,240),false);
+        TextView date = text(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),12,Color.rgb(236,232,246),false);
+        if (screenWidthDp() < 380) date.setVisibility(View.GONE);
         header.addView(date);
         root.addView(header);
 
@@ -281,7 +286,7 @@ public class MainActivity extends Activity {
 
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
-        bottomBar.setPadding(dp(5),dp(5),dp(5),dp(7));
+        bottomBar.setPadding(dp(screenWidthDp() < 360 ? 2 : 5),dp(4),dp(screenWidthDp() < 360 ? 2 : 5),dp(5));
         bottomBar.setBackgroundColor(Color.WHITE);
         bottomBar.setElevation(dp(8));
         String[] labels = {"ראשי","תנועות","סטטיסטיקה","הגדרות"};
@@ -291,9 +296,9 @@ public class MainActivity extends Activity {
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(3),dp(7),dp(3),dp(5));
-            TextView icon = text(icons[i],20,Color.rgb(89,102,128),true);
-            TextView label = text(labels[i],10,Color.rgb(107,120,142),false);
+            item.setPadding(dp(2),dp(screenWidthDp() < 360 ? 5 : 7),dp(2),dp(4));
+            TextView icon = text(icons[i],screenWidthDp() < 360 ? 18 : 20,Color.rgb(111,103,148),true);
+            TextView label = text(labels[i],screenWidthDp() < 360 ? 9 : 10,Color.rgb(119,115,134),false);
             icon.setGravity(Gravity.CENTER); label.setGravity(Gravity.CENTER);
             item.addView(icon); item.addView(label);
             item.setOnClickListener(v->{currentTab=tab;render();});
@@ -315,8 +320,8 @@ public class MainActivity extends Activity {
     private void updateNavColors() {
         for(int i=0;i<bottomBar.getChildCount();i++){
             LinearLayout item=(LinearLayout)bottomBar.getChildAt(i);
-            int color=i==currentTab?Color.rgb(190,126,78):Color.rgb(117,129,145);
-            item.setBackground(i==currentTab ? rounded(Color.rgb(233,236,246),12) : null);
+            int color=i==currentTab?Color.rgb(130,116,184):Color.rgb(119,115,134);
+            item.setBackground(i==currentTab ? rounded(Color.rgb(233,229,245),12) : null);
             ((TextView)item.getChildAt(0)).setTextColor(color);
             ((TextView)item.getChildAt(1)).setTextColor(color);
         }
@@ -327,7 +332,9 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(18),dp(18),dp(18),dp(28));
+        int width = screenWidthDp();
+        int horizontal = width < 360 ? 12 : width < 400 ? 15 : 18;
+        body.setPadding(dp(horizontal),dp(width < 360 ? 14 : 18),dp(horizontal),dp(24));
         body.setClipToPadding(false);
         body.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         scroll.addView(body);
@@ -343,67 +350,90 @@ public class MainActivity extends Activity {
         long income=db.sumIncludingRecurringForecast("INCOME",monthStart,monthEnd), expense=db.sumIncludingRecurringForecast("EXPENSE",monthStart,monthEnd);
         long balance=db.balance();
         long mBudget=settingLong("monthly_budget"), yBudget=settingLong("yearly_budget");
-        addText(b,"שלום! הנה תמונת המצב שלך",16,Color.rgb(48,62,86),true,0,10);
+        addText(b,"שלום! הנה תמונת המצב שלך",16,Color.rgb(51,46,82),true,0,10);
         LinearLayout balanceCard=card();
-        balanceCard.setBackground(rounded(Color.rgb(38,50,76),18));
-        balanceCard.addView(text("יתרה כוללת",13,Color.rgb(214,221,234),false));
+        GradientDrawable balanceGradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.rgb(51,46,82),Color.rgb(130,116,184)});
+        balanceGradient.setCornerRadius(dp(18));
+        balanceCard.setBackground(balanceGradient);
+        balanceCard.addView(text("יתרה כוללת",13,Color.rgb(236,232,246),false));
         balanceCard.addView(text(money(balance),30,Color.WHITE,true));
-        balanceCard.addView(text("כולל יתרת פתיחה וכל התנועות שנרשמו",11,Color.rgb(214,221,234),false));
+        balanceCard.addView(text("כולל יתרת פתיחה וכל התנועות שנרשמו",11,Color.rgb(236,232,246),false));
         b.addView(balanceCard,params(-1,-2,0,0,0,14));
-        LinearLayout sums=row();
-        sums.addView(summaryCard("הכנסות החודש",income,"↗",Color.rgb(45,130,145)),new LinearLayout.LayoutParams(0,-2,1));
-        sums.addView(summaryCard("הוצאות החודש",expense,"↘",Color.rgb(191,81,72)),new LinearLayout.LayoutParams(0,-2,1));
-        b.addView(sums,params(-1,-2,0,0,0,14));
-        addText(b,"תקציבים",16,Color.rgb(48,62,86),true,0,8);
+        addSummaryPair(b,
+                summaryCard("הכנסות החודש",income,"↗",Color.rgb(53,130,111)),
+                summaryCard("הוצאות החודש",expense,"↘",Color.rgb(177,91,103)),14);
+        addText(b,"תקציבים",16,Color.rgb(51,46,82),true,0,8);
         b.addView(budgetCard("תקציב חודשי",mBudget,expense),params(-1,-2,0,0,0,9));
         long yearlyExpense=db.sum("EXPENSE",yearStart,yearEnd);
         b.addView(budgetCard("תקציב שנתי",yBudget,yearlyExpense),params(-1,-2,0,0,0,15));
-        addText(b,"תנועות אחרונות",16,Color.rgb(48,62,86),true,0,8);
+        addText(b,"תנועות אחרונות",16,Color.rgb(51,46,82),true,0,8);
         List<BudgetDb.TransactionRecord> recent=db.recentTransactions(5);
         if(recent.isEmpty()) b.addView(emptyMessage("עדיין אין תנועות. הוסף הכנסה או הוצאה כדי להתחיל."));
         for(BudgetDb.TransactionRecord t:recent) b.addView(transactionCard(t),params(-1,-2,0,0,0,8));
         LinearLayout quick=row();
-        quick.addView(actionButton("＋ הוצאה",Color.rgb(190,78,70),()->showTransactionDialog("EXPENSE",null)),new LinearLayout.LayoutParams(0,dp(48),1));
-        quick.addView(actionButton("＋ הכנסה",Color.rgb(190,126,78),()->showTransactionDialog("INCOME",null)),new LinearLayout.LayoutParams(0,dp(48),1));
+        quick.addView(actionButton("＋ הוצאה",Color.rgb(177,91,103),()->showTransactionDialog("EXPENSE",null)),new LinearLayout.LayoutParams(0,dp(48),1));
+        quick.addView(actionButton("＋ הכנסה",Color.rgb(130,116,184),()->showTransactionDialog("INCOME",null)),new LinearLayout.LayoutParams(0,dp(48),1));
         b.addView(quick,params(-1,-2,0,0,0,14));
+    }
+
+    private void addSummaryPair(LinearLayout parent,View first,View second,int bottomMargin) {
+        if (screenWidthDp() < 350) {
+            parent.addView(first,params(-1,-2,0,0,0,8));
+            parent.addView(second,params(-1,-2,0,0,0,bottomMargin));
+            return;
+        }
+        LinearLayout line=row();
+        LinearLayout.LayoutParams firstParams=new LinearLayout.LayoutParams(0,-2,1);
+        firstParams.setMargins(0,0,dp(6),0);
+        LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);
+        secondParams.setMargins(dp(6),0,0,0);
+        line.addView(first,firstParams);
+        line.addView(second,secondParams);
+        parent.addView(line,params(-1,-2,0,0,0,bottomMargin));
     }
 
     private View summaryCard(String label,long amount,String symbol,int color) {
         LinearLayout c=card();
         c.addView(text(symbol,18,color,true));
-        c.addView(text(label,11,Color.rgb(107,120,142),false));
-        c.addView(text(money(amount),18,Color.rgb(40,52,72),true));
+        TextView labelView=text(label,11,Color.rgb(119,115,134),false);
+        labelView.setMaxLines(2);
+        c.addView(labelView);
+        TextView amountView=text(money(amount),18,Color.rgb(51,46,82),true);
+        amountView.setMaxLines(1);
+        amountView.setAutoSizeTextTypeUniformWithConfiguration(12,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        c.addView(amountView);
         return c;
     }
 
     private View budgetCard(String label,long budget,long used) {
         LinearLayout c=card();
         LinearLayout line=row();
-        line.addView(text(label,14,Color.rgb(52,67,93),true),new LinearLayout.LayoutParams(0,-2,1));
-        line.addView(text(budget<=0?"לא הוגדר":money(budget),13,Color.rgb(91,110,140),true));
+        line.addView(text(label,14,Color.rgb(51,46,82),true),new LinearLayout.LayoutParams(0,-2,1));
+        line.addView(text(budget<=0?"לא הוגדר":money(budget),13,Color.rgb(111,103,148),true));
         c.addView(line);
-        if(budget<=0){c.addView(text("אפשר להגדיר תקציב במסך ההגדרות",11,Color.GRAY,false));return c;}
+        if(budget<=0){c.addView(text("אפשר להגדיר תקציב במסך ההגדרות",11,Color.rgb(119,115,134),false));return c;}
         int pct=(int)Math.min(100,Math.round(used*100.0/budget));
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);bar.setProgress(pct);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(pct>=100?Color.rgb(198,83,74):Color.rgb(45,130,145)));
-        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(231,237,239)));
+        bar.setMax(100);bar.setProgress(pct);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(pct>=100?Color.rgb(177,91,103):Color.rgb(53,130,111)));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(236,232,246)));
         c.addView(bar,params(-1,dp(8),0,8,0,3));
         LinearLayout bottom=row();
-        bottom.addView(text("נוצלו "+money(used),11,Color.rgb(107,120,142),false),new LinearLayout.LayoutParams(0,-2,1));
-        bottom.addView(text(pct+"%",11,pct>=100?Color.rgb(190,70,63):Color.rgb(45,130,145),true));
+        bottom.addView(text("נוצלו "+money(used),11,Color.rgb(119,115,134),false),new LinearLayout.LayoutParams(0,-2,1));
+        bottom.addView(text(pct+"%",11,pct>=100?Color.rgb(177,91,103):Color.rgb(53,130,111),true));
         c.addView(bottom);
         long remain=budget-used;
-        c.addView(text(remain>=0?"נותרו "+money(remain):"חריגה של "+money(-remain),12,remain>=0?Color.rgb(45,130,145):Color.rgb(190,70,63),true));
+        c.addView(text(remain>=0?"נותרו "+money(remain):"חריגה של "+money(-remain),12,remain>=0?Color.rgb(53,130,111):Color.rgb(177,91,103),true));
         return c;
     }
 
     private void renderTransactions() {
         LinearLayout b=body();
-        addText(b,"תנועות",22,Color.rgb(40,52,72),true,0,4);
-        addText(b,"כל ההכנסות וההוצאות שלך במקום אחד",12,Color.rgb(117,129,145),false,0,12);
+        addText(b,"תנועות",22,Color.rgb(51,46,82),true,0,4);
+        addText(b,"כל ההכנסות וההוצאות שלך במקום אחד",12,Color.rgb(119,115,134),false,0,12);
         LinearLayout actions=row();
-        actions.addView(actionButton("＋ הוצאה",Color.rgb(190,78,70),()->showTransactionDialog("EXPENSE",null)),new LinearLayout.LayoutParams(0,dp(46),1));
-        actions.addView(actionButton("＋ הכנסה",Color.rgb(190,126,78),()->showTransactionDialog("INCOME",null)),new LinearLayout.LayoutParams(0,dp(46),1));
+        actions.addView(actionButton("＋ הוצאה",Color.rgb(177,91,103),()->showTransactionDialog("EXPENSE",null)),new LinearLayout.LayoutParams(0,dp(46),1));
+        actions.addView(actionButton("＋ הכנסה",Color.rgb(130,116,184),()->showTransactionDialog("INCOME",null)),new LinearLayout.LayoutParams(0,dp(46),1));
         b.addView(actions,params(-1,-2,0,0,0,12));
         EditText search=edit("חיפוש לפי תיאור, קטגוריה או תאריך",InputType.TYPE_CLASS_TEXT);
         b.addView(search,params(-1,dp(48),0,0,0,8));
@@ -427,16 +457,19 @@ public class MainActivity extends Activity {
         c.setOnClickListener(v->showTransactionActions(t));
         LinearLayout line=row();
         TextView icon=text(t.categoryIcon==null?"📦":t.categoryIcon,23,Color.BLACK,false);icon.setGravity(Gravity.CENTER);
-        icon.setBackground(rounded(Color.rgb(231,235,243),12));icon.setPadding(dp(9),dp(7),dp(9),dp(7));
+        icon.setBackground(rounded(Color.rgb(233,229,245),12));icon.setPadding(dp(9),dp(7),dp(9),dp(7));
         line.addView(icon,params(dp(46),dp(46),0,0,0,0));
         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);
-        details.addView(text(t.categoryName,14,Color.rgb(49,65,92),true));
+        details.addView(text(t.categoryName,14,Color.rgb(61,55,91),true));
         String description=(t.note==null||t.note.trim().isEmpty())?t.date:t.note+"  ·  "+t.date;
-        details.addView(text(description,11,Color.rgb(117,129,145),false));
-        if (t.recurringId > 0) details.addView(text("↻ תנועה מחזורית",10,Color.rgb(190,126,78),true));
+        details.addView(text(description,11,Color.rgb(119,115,134),false));
+        if (t.recurringId > 0) details.addView(text("↻ תנועה מחזורית",10,Color.rgb(130,116,184),true));
         line.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         boolean inc="INCOME".equals(t.type);
-        line.addView(text((inc?"+":"−")+money(t.amount),15,inc?Color.rgb(45,130,145):Color.rgb(190,78,70),true));
+        TextView transactionAmount=text((inc?"+":"−")+money(t.amount),15,inc?Color.rgb(53,130,111):Color.rgb(177,91,103),true);
+        transactionAmount.setMaxLines(1);
+        transactionAmount.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        line.addView(transactionAmount);
         c.addView(line);
         return c;
     }
@@ -476,8 +509,8 @@ public class MainActivity extends Activity {
             recurringCheck=new CheckBox(this);
             recurringCheck.setText("הפוך את התנועה הזו למחזורית");
             recurringCheck.setTextSize(13);
-            recurringCheck.setTextColor(Color.rgb(49,65,92));
-            recurringCheck.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(190,126,78)));
+            recurringCheck.setTextColor(Color.rgb(61,55,91));
+            recurringCheck.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(130,116,184)));
             form.addView(recurringCheck,params(-1,-2,0,dp(8),0,0));
             LinearLayout recurrenceOptions=new LinearLayout(this);
             recurrenceOptions.setOrientation(LinearLayout.VERTICAL);
@@ -492,7 +525,7 @@ public class MainActivity extends Activity {
             toggle.setOnCheckedChangeListener((button,checked)->
                     recurrenceOptions.setVisibility(checked?View.VISIBLE:View.GONE));
         } else {
-            TextView notice=text("↻ תנועה זו נוצרה מהוראה מחזורית. אפשר לנהל את ההוראה במסך ההגדרות.",11,Color.rgb(45,130,145),true);
+            TextView notice=text("↻ תנועה זו נוצרה מהוראה מחזורית. אפשר לנהל את ההוראה במסך ההגדרות.",11,Color.rgb(53,130,111),true);
             form.addView(notice,params(-1,-2,0,dp(8),0,0));
         }
 
@@ -551,7 +584,7 @@ public class MainActivity extends Activity {
         controls.months.setTextDirection(View.TEXT_DIRECTION_LTR);
         controls.endDateLabel=fieldLabel("תאריך סיום");
         controls.monthsLabel=fieldLabel("משך בחודשים");
-        controls.preview=text("",11,Color.rgb(190,126,78),true);
+        controls.preview=text("",11,Color.rgb(130,116,184),true);
         form.addView(fieldLabel("אופן סיום ההוראה"));
         form.addView(controls.mode);
         form.addView(controls.endDateLabel);
@@ -624,16 +657,17 @@ public class MainActivity extends Activity {
         shell.setOrientation(LinearLayout.VERTICAL);
         shell.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         shell.setBackground(rounded(Color.WHITE,20));
-        shell.setPadding(dp(10),dp(10),dp(10),dp(10));
-        TextView heading=text(title,20,Color.rgb(40,52,72),true);
-        heading.setPadding(dp(10),dp(8),dp(10),dp(8));
+        int compact = screenWidthDp() < 360 ? 1 : 0;
+        shell.setPadding(dp(compact==1?7:10),dp(8),dp(compact==1?7:10),dp(8));
+        TextView heading=text(title,compact==1?18:20,Color.rgb(51,46,82),true);
+        heading.setPadding(dp(8),dp(7),dp(8),dp(7));
         shell.addView(heading,new LinearLayout.LayoutParams(-1,-2));
         View separator=new View(this);
-        separator.setBackgroundColor(Color.rgb(224,229,237));
+        separator.setBackgroundColor(Color.rgb(226,222,238));
         shell.addView(separator,new LinearLayout.LayoutParams(-1,dp(1)));
 
         ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(false);
+        scroll.setFillViewport(true);
         scroll.setSmoothScrollingEnabled(true);
         scroll.setVerticalScrollBarEnabled(true);
         scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
@@ -641,13 +675,13 @@ public class MainActivity extends Activity {
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         LinearLayout actions=row();
-        TextView cancel=(TextView)actionButton("ביטול",Color.rgb(104,119,143),dialog::dismiss);
-        TextView save=(TextView)actionButton(saveLabel,Color.rgb(190,126,78),()->{
+        TextView cancel=(TextView)actionButton("ביטול",Color.rgb(119,115,134),dialog::dismiss);
+        TextView save=(TextView)actionButton(saveLabel,Color.rgb(130,116,184),()->{
             if(saveAction.save())dialog.dismiss();
         });
-        actions.addView(cancel,new LinearLayout.LayoutParams(0,dp(48),1));
-        actions.addView(save,new LinearLayout.LayoutParams(0,dp(48),1));
-        shell.addView(actions,new LinearLayout.LayoutParams(-1,dp(56)));
+        actions.addView(cancel,new LinearLayout.LayoutParams(0,dp(compact==1?44:48),1));
+        actions.addView(save,new LinearLayout.LayoutParams(0,dp(compact==1?44:48),1));
+        shell.addView(actions,new LinearLayout.LayoutParams(-1,dp(compact==1?50:56)));
 
         dialog.setContentView(shell);
         dialog.setCancelable(true);
@@ -660,9 +694,10 @@ public class MainActivity extends Activity {
             WindowManager.LayoutParams attributes=window.getAttributes();
             attributes.dimAmount=0.48f;
             window.setAttributes(attributes);
-            int available=getResources().getDisplayMetrics().widthPixels-dp(24);
-            window.setLayout(Math.min(dp(560),available),ViewGroup.LayoutParams.MATCH_PARENT);
-            window.setGravity(Gravity.CENTER);
+            int margin=screenWidthDp()<360?16:24;
+            int available=getResources().getDisplayMetrics().widthPixels-dp(margin);
+            window.setLayout(Math.min(dp(screenWidthDp()<360?480:560),available),ViewGroup.LayoutParams.MATCH_PARENT);
+            window.setGravity(getResources().getConfiguration().screenHeightDp<680?Gravity.BOTTOM:Gravity.CENTER);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|
                     WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
@@ -716,33 +751,31 @@ public class MainActivity extends Activity {
         long monthIncome=db.sumIncludingRecurringForecast("INCOME",ms,me);
         long monthExpense=db.sumIncludingRecurringForecast("EXPENSE",ms,me);
         List<BudgetDb.CategoryTotal> monthExpenseCategories=db.categoryTotalsIncludingRecurringForecast(ms,me,"EXPENSE");
-        addText(b,"סטטיסטיקה",22,Color.rgb(40,52,72),true,0,3);
-        addText(b,"סיכום התנהלות כספית לפי תקופה וקטגוריה",12,Color.rgb(117,129,145),false,0,14);
-        addText(b,"החודש הנוכחי",16,Color.rgb(48,62,86),true,0,8);
-        LinearLayout month=row();
-        month.addView(summaryCard("הכנסות",monthIncome,"↗",Color.rgb(45,130,145)),new LinearLayout.LayoutParams(0,-2,1));
-        month.addView(summaryCard("הוצאות",monthExpense,"↘",Color.rgb(191,81,72)),new LinearLayout.LayoutParams(0,-2,1));
-        b.addView(month,params(-1,-2,0,0,0,8));
+        addText(b,"סטטיסטיקה",22,Color.rgb(51,46,82),true,0,3);
+        addText(b,"סיכום התנהלות כספית לפי תקופה וקטגוריה",12,Color.rgb(119,115,134),false,0,14);
+        addText(b,"החודש הנוכחי",16,Color.rgb(51,46,82),true,0,8);
+        addSummaryPair(b,
+                summaryCard("הכנסות",monthIncome,"↗",Color.rgb(53,130,111)),
+                summaryCard("הוצאות",monthExpense,"↘",Color.rgb(177,91,103)),8);
         long net=monthIncome-monthExpense;
-        b.addView(infoCard("מאזן החודש",money(net),net>=0?Color.rgb(45,130,145):Color.rgb(190,78,70)),params(-1,-2,0,0,0,14));
-        addText(b,"חלוקת הוצאות לפי קטגוריה – החודש",16,Color.rgb(48,62,86),true,0,8);
+        b.addView(infoCard("מאזן החודש",money(net),net>=0?Color.rgb(53,130,111):Color.rgb(177,91,103)),params(-1,-2,0,0,0,14));
+        addText(b,"חלוקת הוצאות לפי קטגוריה – החודש",16,Color.rgb(51,46,82),true,0,8);
         addDonutSection(b,monthExpenseCategories);
-        addText(b,"מתחילת השנה",16,Color.rgb(48,62,86),true,0,8);
-        LinearLayout year=row();
-        year.addView(summaryCard("הכנסות",db.sum("INCOME",ys,ye),"↗",Color.rgb(45,130,145)),new LinearLayout.LayoutParams(0,-2,1));
-        year.addView(summaryCard("הוצאות",db.sum("EXPENSE",ys,ye),"↘",Color.rgb(191,81,72)),new LinearLayout.LayoutParams(0,-2,1));
-        b.addView(year,params(-1,-2,0,0,0,14));
-        addText(b,"הוצאות לפי קטגוריה – החודש",16,Color.rgb(48,62,86),true,0,8);
+        addText(b,"מתחילת השנה",16,Color.rgb(51,46,82),true,0,8);
+        addSummaryPair(b,
+                summaryCard("הכנסות",db.sum("INCOME",ys,ye),"↗",Color.rgb(53,130,111)),
+                summaryCard("הוצאות",db.sum("EXPENSE",ys,ye),"↘",Color.rgb(177,91,103)),14);
+        addText(b,"הוצאות לפי קטגוריה – החודש",16,Color.rgb(51,46,82),true,0,8);
         addBreakdown(b,monthExpenseCategories,"EXPENSE");
-        addText(b,"הכנסות לפי קטגוריה – החודש",16,Color.rgb(48,62,86),true,0,8);
+        addText(b,"הכנסות לפי קטגוריה – החודש",16,Color.rgb(51,46,82),true,0,8);
         addBreakdown(b,db.categoryTotalsIncludingRecurringForecast(ms,me,"INCOME"),"INCOME");
-        addText(b,"הוצאות לפי קטגוריה – השנה",16,Color.rgb(48,62,86),true,0,8);
+        addText(b,"הוצאות לפי קטגוריה – השנה",16,Color.rgb(51,46,82),true,0,8);
         addBreakdown(b,db.categoryTotals(ys,ye,"EXPENSE"),"EXPENSE");
-        addText(b,"הסכומים החודשיים כוללים גם חיובים מחזוריים שצפויים בהמשך החודש.",11,Color.rgb(117,129,145),false,0,12);
+        addText(b,"הסכומים החודשיים כוללים גם חיובים מחזוריים שצפויים בהמשך החודש.",11,Color.rgb(119,115,134),false,0,12);
     }
 
     private int donutColor(int index) {
-        int[] colors={Color.rgb(190,126,78),Color.rgb(112,132,174),Color.rgb(91,127,174),Color.rgb(53,72,115),Color.rgb(197,130,90),Color.rgb(103,151,169),Color.rgb(144,125,183)};
+        int[] colors={Color.rgb(130,116,184),Color.rgb(184,169,220),Color.rgb(102,90,150),Color.rgb(75,67,120),Color.rgb(211,155,168),Color.rgb(139,172,196),Color.rgb(130,116,184)};
         return colors[index%colors.length];
     }
 
@@ -750,7 +783,7 @@ public class MainActivity extends Activity {
         if(totals.isEmpty()){parent.addView(emptyMessage("אין הוצאות להצגה בחודש זה."));return;}
         long total=0;for(BudgetDb.CategoryTotal item:totals)total+=item.total;
         LinearLayout c=card();
-        c.addView(new DonutChartView(this,totals,total),params(-1,214,0,0,0,8));
+        c.addView(new DonutChartView(this,totals,total),params(-1,screenWidthDp()<360?190:214,0,0,0,8));
         for(int i=0;i<totals.size();i++){
             BudgetDb.CategoryTotal item=totals.get(i);
             LinearLayout line=row();
@@ -758,9 +791,15 @@ public class MainActivity extends Activity {
             GradientDrawable marker=new GradientDrawable();marker.setShape(GradientDrawable.OVAL);marker.setColor(donutColor(i));
             dot.setBackground(marker);
             line.addView(dot,params(11,11,0,0,0,0));
-            line.addView(text(item.icon+" "+item.name,12,Color.rgb(49,65,92),true),new LinearLayout.LayoutParams(0,-2,1));
+            TextView categoryName=text(item.icon+" "+item.name,12,Color.rgb(61,55,91),true);
+            categoryName.setMaxLines(1);
+            categoryName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            line.addView(categoryName,new LinearLayout.LayoutParams(0,-2,1));
             double pct=total<=0?0:(item.total*100.0/total);
-            line.addView(text(String.format(Locale.US,"%.1f%%",pct)+" · "+money(item.total),11,Color.rgb(91,110,140),true));
+            TextView categoryValue=text(String.format(Locale.US,"%.1f%%",pct)+" · "+money(item.total),11,Color.rgb(111,103,148),true);
+            categoryValue.setMaxLines(1);
+            categoryValue.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            line.addView(categoryValue);
             c.addView(line,params(-1,-2,0,6,0,0));
         }
         parent.addView(c,params(-1,-2,0,0,0,12));
@@ -772,29 +811,29 @@ public class MainActivity extends Activity {
         LinearLayout c=card();
         for(BudgetDb.CategoryTotal t:totals){
             LinearLayout line=row();
-            line.addView(text(t.icon+" "+t.name,13,Color.rgb(49,65,92),true),new LinearLayout.LayoutParams(0,-2,1));
-            line.addView(text(money(t.total),12,Color.rgb(91,110,140),true));
+            line.addView(text(t.icon+" "+t.name,13,Color.rgb(61,55,91),true),new LinearLayout.LayoutParams(0,-2,1));
+            line.addView(text(money(t.total),12,Color.rgb(111,103,148),true));
             c.addView(line);
             ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
             p.setMax(100);p.setProgress((int)(t.total*100/max));
-            p.setProgressTintList(android.content.res.ColorStateList.valueOf("INCOME".equals(type)?Color.rgb(45,130,145):Color.rgb(112,132,174)));
-            p.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(224,229,237)));
+            p.setProgressTintList(android.content.res.ColorStateList.valueOf("INCOME".equals(type)?Color.rgb(53,130,111):Color.rgb(184,169,220)));
+            p.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(226,222,238)));
             c.addView(p,params(-1,6,0,5,0,11));
         }
         parent.addView(c);
     }
 
     private View infoCard(String label,String value,int color) {
-        LinearLayout c=card();c.addView(text(label,12,Color.GRAY,false));c.addView(text(value,23,color,true));return c;
+        LinearLayout c=card();c.addView(text(label,12,Color.rgb(119,115,134),false));c.addView(text(value,23,color,true));return c;
     }
 
     private void renderSettings() {
         LinearLayout b=body();
-        addText(b,"הגדרות",22,Color.rgb(40,52,72),true,0,4);
-        addText(b,"התאמה אישית, קטגוריות וגיבוי הנתונים",12,Color.rgb(117,129,145),false,0,13);
+        addText(b,"הגדרות",22,Color.rgb(51,46,82),true,0,4);
+        addText(b,"התאמה אישית, קטגוריות וגיבוי הנתונים",12,Color.rgb(119,115,134),false,0,13);
 
         LinearLayout moneySettings=card();
-        moneySettings.addView(text("הגדרות תקציב",16,Color.rgb(52,67,93),true));
+        moneySettings.addView(text("הגדרות תקציב",16,Color.rgb(51,46,82),true));
         EditText opening=edit("יתרת פתיחה בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText monthly=edit("תקציב חודשי בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText yearly=edit("תקציב שנתי בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -802,7 +841,7 @@ public class MainActivity extends Activity {
         moneySettings.addView(fieldLabel("יתרת פתיחה"));moneySettings.addView(opening);
         moneySettings.addView(fieldLabel("תקציב חודשי"));moneySettings.addView(monthly);
         moneySettings.addView(fieldLabel("תקציב שנתי"));moneySettings.addView(yearly);
-        moneySettings.addView(actionButton("שמירת הגדרות תקציב",Color.rgb(190,126,78),()->{
+        moneySettings.addView(actionButton("שמירת הגדרות תקציב",Color.rgb(130,116,184),()->{
             db.setSetting("opening_balance",String.valueOf(parseMoney(opening.getText().toString())));
             db.setSetting("monthly_budget",String.valueOf(parseMoney(monthly.getText().toString())));
             db.setSetting("yearly_budget",String.valueOf(parseMoney(yearly.getText().toString())));
@@ -811,31 +850,31 @@ public class MainActivity extends Activity {
         b.addView(moneySettings,params(-1,-2,0,0,0,12));
 
         LinearLayout security = card();
-        security.addView(text("אבטחה ונעילה",16,Color.rgb(52,67,93),true));
+        security.addView(text("אבטחה ונעילה",16,Color.rgb(51,46,82),true));
         security.addView(text(pinSecurity.isEnabled()
                 ? "האפליקציה מוגנת בקוד PIN. היא תינעל כשיוצאים ממנה וחוזרים אליה."
                 : "אפשר להגן על המידע הכספי באמצעות קוד PIN אישי.",
-                11, Color.GRAY, false));
+                11, Color.rgb(119,115,134), false));
         if (pinSecurity.isEnabled()) {
-            security.addView(actionButton("שינוי קוד PIN",Color.rgb(134,101,79),()->showPinSetupDialog()),
+            security.addView(actionButton("שינוי קוד PIN",Color.rgb(102,90,150),()->showPinSetupDialog()),
                     params(-1,dp(45),0,dp(10),0,0));
-            security.addView(actionButton("ביטול נעילת PIN",Color.rgb(137,90,85),()->showDisablePinDialog()),
+            security.addView(actionButton("ביטול נעילת PIN",Color.rgb(177,91,103),()->showDisablePinDialog()),
                     params(-1,dp(45),0,dp(8),0,0));
         } else {
-            security.addView(actionButton("הפעלת נעילה עם PIN",Color.rgb(190,126,78),()->showPinSetupDialog()),
+            security.addView(actionButton("הפעלת נעילה עם PIN",Color.rgb(130,116,184),()->showPinSetupDialog()),
                     params(-1,dp(45),0,dp(10),0,0));
         }
         b.addView(security,params(-1,-2,0,0,0,12));
 
         LinearLayout categorySection=card();
-        LinearLayout ch=row();ch.addView(text("קטגוריות",16,Color.rgb(52,67,93),true),new LinearLayout.LayoutParams(0,-2,1));
-        ch.addView(actionButton("＋ הוספה",Color.rgb(190,126,78),()->showCategoryDialog(null)));
+        LinearLayout ch=row();ch.addView(text("קטגוריות",16,Color.rgb(51,46,82),true),new LinearLayout.LayoutParams(0,-2,1));
+        ch.addView(actionButton("＋ הוספה",Color.rgb(130,116,184),()->showCategoryDialog(null)));
         categorySection.addView(ch);
         List<BudgetDb.Category> cats=db.categories("ALL");
         for(BudgetDb.Category c:cats){
             LinearLayout line=row();TextView ico=text(c.icon,21,Color.BLACK,false);line.addView(ico,params(dp(38),dp(38),0,0,0,0));
             LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(dp(8),0,0,0);
-            labels.addView(text(c.name,13,Color.rgb(49,65,92),true));labels.addView(text("INCOME".equals(c.type)?"הכנסה":"הוצאה",10,Color.GRAY,false));
+            labels.addView(text(c.name,13,Color.rgb(61,55,91),true));labels.addView(text("INCOME".equals(c.type)?"הכנסה":"הוצאה",10,Color.rgb(119,115,134),false));
             line.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             line.setOnClickListener(v->showCategoryActions(c));
             categorySection.addView(line,params(-1,-2,0,dp(8),0,0));
@@ -844,31 +883,31 @@ public class MainActivity extends Activity {
         b.addView(categorySection,params(-1,-2,0,0,0,12));
 
         LinearLayout recurringSection=card();
-        LinearLayout rh=row();rh.addView(text("הוראות מחזוריות",16,Color.rgb(52,67,93),true),new LinearLayout.LayoutParams(0,-2,1));
-        rh.addView(actionButton("＋ הוספה",Color.rgb(190,126,78),()->chooseRecurringType()));
+        LinearLayout rh=row();rh.addView(text("הוראות מחזוריות",16,Color.rgb(51,46,82),true),new LinearLayout.LayoutParams(0,-2,1));
+        rh.addView(actionButton("＋ הוספה",Color.rgb(130,116,184),()->chooseRecurringType()));
         recurringSection.addView(rh);
         List<BudgetDb.RecurringRule> rules=db.recurringRules();
-        if(rules.isEmpty())recurringSection.addView(text("אין הוראות קבועות. אפשר להוסיף משכורת או תשלום שחוזר מדי חודש.",11,Color.GRAY,false));
+        if(rules.isEmpty())recurringSection.addView(text("אין הוראות קבועות. אפשר להוסיף משכורת או תשלום שחוזר מדי חודש.",11,Color.rgb(119,115,134),false));
         for(BudgetDb.RecurringRule r:rules){
             LinearLayout line=row();
-            LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.addView(text(r.categoryIcon+" "+r.categoryName+" · "+money(r.amount),13,Color.rgb(49,65,92),true));
-            labels.addView(text(frequencyHeb(r.frequency)+" · הבא: "+r.nextDue+(r.active?"":" · מושהה"),10,Color.GRAY,false));
+            LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.addView(text(r.categoryIcon+" "+r.categoryName+" · "+money(r.amount),13,Color.rgb(61,55,91),true));
+            labels.addView(text(frequencyHeb(r.frequency)+" · הבא: "+r.nextDue+(r.active?"":" · מושהה"),10,Color.rgb(119,115,134),false));
             line.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-            line.addView(actionButton(r.active?"השהיה":"הפעלה",r.active?Color.rgb(107,120,142):Color.rgb(190,126,78),()->{db.toggleRecurring(r.id,!r.active);render();}));
+            line.addView(actionButton(r.active?"השהיה":"הפעלה",r.active?Color.rgb(119,115,134):Color.rgb(130,116,184),()->{db.toggleRecurring(r.id,!r.active);render();}));
             line.setOnLongClickListener(v->{new AlertDialog.Builder(this).setMessage("למחוק את ההוראה המחזורית? תנועות שכבר נוצרו יישארו.").setNegativeButton("ביטול",null).setPositiveButton("מחיקה",(d,w)->{db.deleteRecurring(r.id);render();}).show();return true;});
             recurringSection.addView(line,params(-1,-2,0,dp(9),0,0));addDivider(recurringSection);
         }
         b.addView(recurringSection,params(-1,-2,0,0,0,12));
 
         LinearLayout backup=card();
-        backup.addView(text("גיבוי וייצוא",16,Color.rgb(52,67,93),true));
-        backup.addView(text("המידע נשמר במכשיר. מומלץ ליצור גיבוי לפני החלפת מכשיר או התקנה מחדש.",11,Color.GRAY,false));
-        backup.addView(actionButton("יצירת גיבוי מלא (JSON)",Color.rgb(190,126,78),()->backupIntent()),params(-1,dp(45),0,dp(10),0,0));
-        backup.addView(actionButton("ייצוא תנועות ל־CSV",Color.rgb(134,101,79),()->csvIntent()),params(-1,dp(45),0,dp(8),0,0));
-        backup.addView(actionButton("שחזור מגיבוי",Color.rgb(105,112,126),()->restoreIntent()),params(-1,dp(45),0,dp(8),0,0));
+        backup.addView(text("גיבוי וייצוא",16,Color.rgb(51,46,82),true));
+        backup.addView(text("המידע נשמר במכשיר. מומלץ ליצור גיבוי לפני החלפת מכשיר או התקנה מחדש.",11,Color.rgb(119,115,134),false));
+        backup.addView(actionButton("יצירת גיבוי מלא (JSON)",Color.rgb(130,116,184),()->backupIntent()),params(-1,dp(45),0,dp(10),0,0));
+        backup.addView(actionButton("ייצוא תנועות ל־CSV",Color.rgb(102,90,150),()->csvIntent()),params(-1,dp(45),0,dp(8),0,0));
+        backup.addView(actionButton("שחזור מגיבוי",Color.rgb(119,115,134),()->restoreIntent()),params(-1,dp(45),0,dp(8),0,0));
         b.addView(backup,params(-1,-2,0,0,0,12));
-        b.addView(infoCard("גרסה","ניהול תקציב 1.1.0",Color.rgb(65,82,119)),params(-1,-2,0,0,0,10));
-        addText(b,"הנתונים נשמרים מקומית בלבד. האפליקציה אינה דורשת הרשאת אינטרנט.",11,Color.rgb(117,129,145),false,0,10);
+        b.addView(infoCard("גרסה","ניהול תקציב 1.4.0",Color.rgb(130,116,184)),params(-1,-2,0,0,0,10));
+        addText(b,"הנתונים נשמרים מקומית בלבד. האפליקציה אינה דורשת הרשאת אינטרנט.",11,Color.rgb(119,115,134),false,0,10);
     }
 
     private void showCategoryActions(BudgetDb.Category c) {
@@ -964,28 +1003,47 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout card() {
-        LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(14),dp(13),dp(14),dp(13));
+        LinearLayout c=new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        int pad=screenWidthDp()<360?12:15;
+        c.setPadding(dp(pad),dp(pad),dp(pad),dp(pad));
         c.setBackground(rounded(Color.rgb(255,255,255),16));
         c.setElevation(dp(2));
         return c;
     }
     private GradientDrawable rounded(int color,int radius) {
-        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));d.setStroke(dp(1),Color.rgb(224,229,237));return d;
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));d.setStroke(dp(1),Color.rgb(226,222,238));return d;
     }
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
     private LinearLayout formBox(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(16),dp(10),dp(16),dp(8));l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);t.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return t;}
     private void addText(LinearLayout p,String s,int size,int color,boolean bold,int top,int bottom){TextView t=text(s,size,color,bold);p.addView(t,params(-1,-2,0,top,0,bottom));}
-    private TextView fieldLabel(String s){TextView t=text(s,12,Color.rgb(89,102,128),true);t.setPadding(0,dp(9),0,dp(4));return t;}
-    private EditText edit(String hint,int inputType){EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(14);e.setHint(hint);e.setInputType(inputType);e.setPadding(dp(12),0,dp(12),0);e.setBackground(rounded(Color.rgb(248,249,252),10));e.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return e;}
+    private TextView fieldLabel(String s){TextView t=text(s,12,Color.rgb(111,103,148),true);t.setPadding(0,dp(9),0,dp(4));return t;}
+    private EditText edit(String hint,int inputType){
+        EditText e=new EditText(this);
+        e.setSingleLine(true);
+        e.setTextSize(15);
+        e.setMinHeight(dp(48));
+        e.setHint(hint);
+        e.setInputType(inputType);
+        e.setPadding(dp(12),dp(4),dp(12),dp(4));
+        e.setTextColor(Color.rgb(51,46,82));
+        e.setHintTextColor(Color.rgb(119,115,134));
+        e.setBackground(rounded(Color.rgb(248,246,251),12));
+        e.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        return e;
+    }
     private Spinner spinner(String[] values){Spinner s=new Spinner(this);ArrayAdapter<String>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,values);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);return s;}
     private Spinner spinner(Object[] values){Spinner s=new Spinner(this);ArrayAdapter<Object>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,values);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);return s;}
     private View actionButton(String label,int color,Runnable action){
         TextView v=text(label,13,Color.WHITE,true);v.setGravity(Gravity.CENTER);v.setMinHeight(dp(42));v.setPadding(dp(14),dp(7),dp(14),dp(7));v.setBackground(rounded(color,13));v.setElevation(dp(1));v.setOnClickListener(w->action.run());return v;
     }
-    private View emptyMessage(String msg){LinearLayout c=card();TextView t=text(msg,12,Color.GRAY,false);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(10),dp(8),dp(10));c.addView(t);return c;}
-    private void addDivider(LinearLayout p){View v=new View(this);v.setBackgroundColor(Color.rgb(224,229,237));p.addView(v,params(-1,dp(1),0,dp(8),0,0));}
+    private View emptyMessage(String msg){LinearLayout c=card();TextView t=text(msg,12,Color.rgb(119,115,134),false);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(10),dp(8),dp(10));c.addView(t);return c;}
+    private void addDivider(LinearLayout p){View v=new View(this);v.setBackgroundColor(Color.rgb(226,222,238));p.addView(v,params(-1,dp(1),0,dp(8),0,0));}
     private LinearLayout.LayoutParams params(int w,int h,int left,int top,int right,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));p.setMargins(dp(left),dp(top),dp(right),dp(bottom));return p;}
+    private int screenWidthDp(){
+        return (int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
+    }
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private long settingLong(String key){try{return Long.parseLong(db.getSetting(key,"0"));}catch(Exception e){return 0;}}
     private long parseMoney(String value){
