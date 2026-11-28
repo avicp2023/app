@@ -12,6 +12,8 @@ public final class PinSecurity {
     private static final String PREFS = "budget_security";
     private static final String KEY_SALT = "pin_salt";
     private static final String KEY_HASH = "pin_hash";
+    private static final String KEY_LOCK_DELAY_MINUTES = "pin_lock_delay_minutes";
+    private static final String KEY_BACKGROUND_AT = "pin_backgrounded_at";
     private static final int SALT_LENGTH_BYTES = 16;
     private static final int HASH_LENGTH_BYTES = 32;
 
@@ -34,6 +36,39 @@ public final class PinSecurity {
 
     public static boolean isValidPin(String pin) {
         return PinHashing.isValidPin(pin);
+    }
+
+    /** 0 means lock immediately; supported grace periods are 5 or 10 minutes. */
+    public int getLockDelayMinutes() {
+        int value = preferences.getInt(KEY_LOCK_DELAY_MINUTES, 0);
+        return value == 5 || value == 10 ? value : 0;
+    }
+
+    public boolean setLockDelayMinutes(int minutes) {
+        if (minutes != 0 && minutes != 5 && minutes != 10) return false;
+        return preferences.edit().putInt(KEY_LOCK_DELAY_MINUTES, minutes).commit();
+    }
+
+    public void recordBackgroundedAt(long timestampMillis) {
+        preferences.edit().putLong(KEY_BACKGROUND_AT, timestampMillis).commit();
+    }
+
+    public void clearBackgroundedAt() {
+        preferences.edit().remove(KEY_BACKGROUND_AT).commit();
+    }
+
+    public boolean shouldLockNow(long nowMillis) {
+        if (!isEnabled()) return false;
+        long backgroundedAt = preferences.getLong(KEY_BACKGROUND_AT, 0L);
+        return shouldLockAt(backgroundedAt, nowMillis, getLockDelayMinutes());
+    }
+
+    /** Pure timing rule, also covered by JVM tests. Unknown timestamps fail closed. */
+    public static boolean shouldLockAt(long backgroundedAtMillis, long nowMillis, int delayMinutes) {
+        if (delayMinutes <= 0 || backgroundedAtMillis <= 0) return true;
+        long elapsed = nowMillis - backgroundedAtMillis;
+        if (elapsed < 0) return true; // clock changed backwards: lock rather than extend the grace period
+        return elapsed >= delayMinutes * 60_000L;
     }
 
     public String getLastVerificationIssue() {
@@ -98,7 +133,7 @@ public final class PinSecurity {
     }
 
     public void clearPin() {
-        preferences.edit().remove(KEY_SALT).remove(KEY_HASH).commit();
+        preferences.edit().remove(KEY_SALT).remove(KEY_HASH).remove(KEY_BACKGROUND_AT).commit();
         lastVerificationIssue = "";
     }
 }

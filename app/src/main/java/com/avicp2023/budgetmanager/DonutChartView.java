@@ -15,8 +15,8 @@ public final class DonutChartView extends View {
     private final long totalAmount;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int[] palette = {
-            0xFF8274B8, 0xFFB8A9DC, 0xFF665A96, 0xFFD39BA8,
-            0xFF8BACC4, 0xFFC2A6D8, 0xFF6D8D86
+            0xFF1F67D2, 0xFF8DBBFF, 0xFF174F9E, 0xFF3D86DF,
+            0xFF6DA8E8, 0xFF2A78D1, 0xFF588FD0
     };
 
     public DonutChartView(Context context, List<BudgetDb.CategoryTotal> totals, long totalAmount) {
@@ -37,7 +37,7 @@ public final class DonutChartView extends View {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(stroke);
         paint.setStrokeCap(Paint.Cap.BUTT);
-        paint.setColor(0xFFECE8F4);
+        paint.setColor(0xFFE3EEFC);
         canvas.drawArc(bounds,0,360,false,paint);
         float start=-90f;
         for(int i=0;i<totals.size();i++){
@@ -50,7 +50,7 @@ public final class DonutChartView extends View {
         }
         paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setColor(0xFF332E52);
+        paint.setColor(0xFF122D56);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));
         String totalLabel="₪"+String.format(Locale.US,"%,.2f",totalAmount/100.0);
         float textSize=18f*density;
@@ -64,7 +64,7 @@ public final class DonutChartView extends View {
         canvas.drawText(totalLabel,cx,cy+2f*density,paint);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.NORMAL));
         paint.setTextSize(11f*density);
-        paint.setColor(0xFF777386);
+        paint.setColor(0xFF677A94);
         canvas.drawText("סה״כ הוצאות החודש",cx,cy+22f*density,paint);
     }
 }

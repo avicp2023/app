@@ -303,6 +303,26 @@ public class BudgetDb extends SQLiteOpenHelper {
         return out;
     }
 
+    public RecurringRule recurringRule(long id) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT * FROM recurring WHERE _id=?",
+                new String[]{String.valueOf(id)})) {
+            if (!c.moveToFirst()) return null;
+            return new RecurringRule(
+                    c.getLong(c.getColumnIndexOrThrow("_id")),
+                    c.getString(c.getColumnIndexOrThrow("type")),
+                    c.getLong(c.getColumnIndexOrThrow("amount")),
+                    c.getLong(c.getColumnIndexOrThrow("category_id")),
+                    c.getString(c.getColumnIndexOrThrow("category_name")),
+                    c.getString(c.getColumnIndexOrThrow("category_icon")),
+                    c.getString(c.getColumnIndexOrThrow("note")),
+                    c.getString(c.getColumnIndexOrThrow("frequency")),
+                    c.getString(c.getColumnIndexOrThrow("next_due")),
+                    c.getString(c.getColumnIndexOrThrow("end_date")),
+                    c.getInt(c.getColumnIndexOrThrow("active")) == 1);
+        }
+    }
+
     public void toggleRecurring(long id, boolean active) {
         ContentValues v = new ContentValues(); v.put("active", active ? 1 : 0);
         getWritableDatabase().update("recurring", v, "_id=?", new String[]{String.valueOf(id)});

@@ -24,4 +24,25 @@ public class PinHashingTest {
         assertTrue(PinHashing.matches("2580",salt,hash));
         assertFalse(PinHashing.matches("2581",salt,hash));
     }
+    @Test public void immediatePinLockRemainsDefault() {
+        assertTrue(PinSecurity.shouldLockAt(1_000L, 1_001L, 0));
+    }
+
+    @Test public void fiveMinuteGracePeriodWorks() {
+        long start = 1_000_000L;
+        assertFalse(PinSecurity.shouldLockAt(start, start + 4 * 60_000L + 59_000L, 5));
+        assertTrue(PinSecurity.shouldLockAt(start, start + 5 * 60_000L, 5));
+    }
+
+    @Test public void tenMinuteGracePeriodWorks() {
+        long start = 2_000_000L;
+        assertFalse(PinSecurity.shouldLockAt(start, start + 9 * 60_000L, 10));
+        assertTrue(PinSecurity.shouldLockAt(start, start + 10 * 60_000L, 10));
+    }
+
+    @Test public void missingOrBackwardsTimestampLocksSafely() {
+        assertTrue(PinSecurity.shouldLockAt(0L, 10_000L, 10));
+        assertTrue(PinSecurity.shouldLockAt(20_000L, 10_000L, 5));
+    }
+
 }
