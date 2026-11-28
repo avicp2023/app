@@ -11,7 +11,9 @@ import org.json.JSONObject;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class BudgetDb extends SQLiteOpenHelper {
     private static final String DB_NAME = "budget_manager.db";
@@ -220,6 +222,55 @@ public class BudgetDb extends SQLiteOpenHelper {
         if (start != null) { sql.append(" AND date>=?"); args.add(start); }
         if (end != null) { sql.append(" AND date<=?"); args.add(end); }
         try (Cursor c = getReadableDatabase().rawQuery(sql.toString(), args.toArray(new String[0]))) { return c.moveToFirst() ? c.getLong(0) : 0; }
+    }
+
+    /** Posted transactions plus scheduled occurrences still due later in the selected range. */
+    public long sumIncludingRecurringForecast(String type,String start,String end) {
+        long total=sum(type,start,end);
+        LocalDate from=LocalDate.parse(start), until=LocalDate.parse(end);
+        for(RecurringRule rule:recurringRules()) {
+            if(!rule.active || !type.equals(rule.type))continue;
+            LocalDate due=LocalDate.parse(rule.nextDue);
+            LocalDate ruleEnd=(rule.endDate==null||rule.endDate.isEmpty())?until:LocalDate.parse(rule.endDate);
+            LocalDate limit=ruleEnd.isBefore(until)?ruleEnd:until;
+            while(!due.isAfter(limit)) {
+                if(!due.isBefore(from) && !hasRecurringTransaction(rule.id,due.toString())) total+=rule.amount;
+                due=nextDate(due,rule.frequency);
+            }
+        }
+        return total;
+    }
+
+    public List<CategoryTotal> categoryTotalsIncludingRecurringForecast(String start,String end,String type) {
+        Map<String,CategoryTotal> totals=new LinkedHashMap<>();
+        for(CategoryTotal item:categoryTotals(start,end,type))totals.put(item.name+"\u0000"+item.icon,item);
+        LocalDate from=LocalDate.parse(start), until=LocalDate.parse(end);
+        for(RecurringRule rule:recurringRules()) {
+            if(!rule.active || !type.equals(rule.type))continue;
+            LocalDate due=LocalDate.parse(rule.nextDue);
+            LocalDate ruleEnd=(rule.endDate==null||rule.endDate.isEmpty())?until:LocalDate.parse(rule.endDate);
+            LocalDate limit=ruleEnd.isBefore(until)?ruleEnd:until;
+            while(!due.isAfter(limit)) {
+                if(!due.isBefore(from) && !hasRecurringTransaction(rule.id,due.toString())) {
+                    String key=rule.categoryName+"\u0000"+rule.categoryIcon;
+                    CategoryTotal item=totals.get(key);
+                    if(item==null){item=new CategoryTotal(rule.categoryName,rule.categoryIcon,0);totals.put(key,item);}
+                    item.total+=rule.amount;
+                }
+                due=nextDate(due,rule.frequency);
+            }
+        }
+        List<CategoryTotal> result=new ArrayList<>(totals.values());
+        result.sort((a,b)->Long.compare(b.total,a.total));
+        return result;
+    }
+
+    private boolean hasRecurringTransaction(long recurringId,String dueDate) {
+        try(Cursor c=getReadableDatabase().rawQuery(
+                "SELECT 1 FROM transactions WHERE recurring_id=? AND recurring_due=? LIMIT 1",
+                new String[]{String.valueOf(recurringId),dueDate})) {
+            return c.moveToFirst();
+        }
     }
 
     public long balance() {
