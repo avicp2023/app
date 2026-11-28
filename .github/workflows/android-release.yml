@@ -34,7 +34,7 @@ jobs:
           gradle-version: '8.7'
           cache-read-only: false
 
-      # Keep this cache key unchanged for all future releases.
+      # Keep the same cache key: it stores the persistent signing key.
       - name: Restore persistent APK signing key
         uses: actions/cache@v4
         with:
@@ -55,11 +55,14 @@ jobs:
           fi
           test -s "$HOME/.android/debug.keystore"
 
+      - name: Run PIN hashing tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
       - name: Build signed APK
         run: |
           gradle --no-daemon clean :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v1.2.0.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v1.3.0.apk
 
       - name: Verify signature against current release
         shell: bash
@@ -69,37 +72,32 @@ jobs:
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           NEW_CERT=$("$SIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')
           test -n "$NEW_CERT"
-          CURRENT_URL="https://github.com/avicp2023/app/releases/download/v1.1.1/nihul-taktziv-v1.1.1.apk"
-          curl -fsSL "$CURRENT_URL" -o /tmp/current-stable.apk
+          curl -fsSL "https://github.com/avicp2023/app/releases/download/v1.2.0/nihul-taktziv-v1.2.0.apk" -o /tmp/current-stable.apk
           CURRENT_CERT=$("$SIGNER" verify --print-certs /tmp/current-stable.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')
           echo "New certificate: $NEW_CERT"
           echo "Current certificate: $CURRENT_CERT"
           if [ "$NEW_CERT" != "$CURRENT_CERT" ]; then
-            echo "::error::APK signing certificate differs from v1.1.1. Refusing to publish."
+            echo "::error::APK signing certificate differs from v1.2.0. Refusing to publish."
             exit 1
           fi
-          echo "Signature matches v1.1.1."
+          echo "Signature matches v1.2.0."
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
+          tag_name: v1.3.0
           target_commitish: budget-manager
-          name: ניהול תקציב v1.2.0
+          name: ניהול תקציב v1.3.0
           body: |
-            גרסה 1.2.0 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
+            גרסה 1.3.0 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
 
-            - עיצוב חדש בהשראת אפליקציית הארנק: ירוק עמוק, רקע שנהב וכרטיסים מעוגלים
-            - תיקון חלונות הזנה במסכים קטנים: גלילה והתאמה למקלדת כדי שהשדה הפעיל לא יוסתר
-            - בהוראות מחזוריות אפשר לבחור תאריך סיום או משך בחודשים, עם חישוב תאריך סיום אוטומטי
-            - סיכום החודש כולל גם תשלומים והכנסות מחזוריים שיחולו בהמשך אותו חודש
-            - תרשים טבעת המציג את חלוקת ההוצאות לפי קטגוריה, כולל אחוזים וסכומים
-
-            - ניהול הכנסות והוצאות, תקציבים וסטטיסטיקות
-            - קטגוריות השקעות ורווחי השקעות
-            - נעילת PIN, גיבוי מלא וייצוא CSV
-            - ממשק בעברית ובכיווניות RTL ושמירה מקומית
-          files: dist/nihul-taktziv-v1.2.0.apk
+            - תיקון חלונות הזנה: טפסים נפתחים כגיליון מסך מתכווץ, אזור הגלילה משתנה עם גובה המקלדת, וכפתורי שמירה וביטול נשארים זמינים
+            - שיפור PIN: תמיכה בספרות מקומיות של מקלדות שונות, הצגת הספרות בזמן ההקלדה ובדיקת תקינות מיד לאחר השמירה
+            - שמירה על תאימות לקודי PIN קיימים ועל אותה חתימת APK
+            - עיצוב חדש בגווני כחול עמוק, נחושת ואפור בהיר
+            - אייקון ארנק חדש
+            - כולל תרשים הוצאות, הוראות מחזוריות עם משך בחודשים וסיכום חיובים צפויים
+          files: dist/nihul-taktziv-v1.3.0.apk
           make_latest: true
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
