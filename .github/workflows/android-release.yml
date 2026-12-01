@@ -62,7 +62,7 @@ jobs:
         run: |
           gradle --no-daemon clean :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v1.6.0.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v1.7.0.apk
 
       - name: Verify signature against current release
         shell: bash
@@ -72,24 +72,24 @@ jobs:
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           NEW_CERT=$("$SIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')
           test -n "$NEW_CERT"
-          curl -fsSL "https://github.com/avicp2023/app/releases/download/v1.5.0/nihul-taktziv-v1.5.0.apk" -o /tmp/current-stable.apk
+          curl -fsSL "https://github.com/avicp2023/app/releases/download/v1.6.0/nihul-taktziv-v1.6.0.apk" -o /tmp/current-stable.apk
           CURRENT_CERT=$("$SIGNER" verify --print-certs /tmp/current-stable.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')
           echo "New certificate: $NEW_CERT"
           echo "Current certificate: $CURRENT_CERT"
           if [ "$NEW_CERT" != "$CURRENT_CERT" ]; then
-            echo "::error::APK signing certificate differs from v1.5.0. Refusing to publish."
+            echo "::error::APK signing certificate differs from v1.6.0. Refusing to publish."
             exit 1
           fi
-          echo "Signature matches v1.5.0."
+          echo "Signature matches v1.6.0."
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6.0
+          tag_name: v1.7.0
           target_commitish: budget-manager
-          name: ניהול תקציב v1.6.0
+          name: ניהול תקציב v1.7.0
           body: |
-            גרסה 1.6.0 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
+            גרסה 1.7.0 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
 
             - תיקון חלונות הזנה: טפסים נפתחים כגיליון מסך מתכווץ, אזור הגלילה משתנה עם גובה המקלדת, וכפתורי שמירה וביטול נשארים זמינים
             - שיפור PIN: תמיכה בספרות מקומיות של מקלדות שונות, הצגת הספרות בזמן ההקלדה ובדיקת תקינות מיד לאחר השמירה
@@ -102,8 +102,15 @@ jobs:
             - תרשים הוצאות עם צבע ייחודי לכל קטגוריה, ללא חזרה על פלטה קצרה
             - סטטיסטיקה חודשית לפי קטגוריה: סכום החודש מול אותו מספר ימים בחודש הקודם, הפרש ואחוז שינוי
             - השוואה נפרדת להוצאות ולהכנסות, כולל קטגוריות ללא פעילות באחד החודשים
-            - הוראות מחזוריות עם משך בחודשים וסיכום חיובים צפויים
-          files: dist/nihul-taktziv-v1.6.0.apk
+            - תיקון מסך נעילת PIN: גלילה לשדה הקוד והתאמה למסכים קטנים
+            - רענון הממשק הבהיר: ניווט עם אייקונים חדשים וקטגוריות צבעוניות
+            - מתג הפעלה והשהיה ברור לכל הוראה מחזורית
+            - נוספו עשרות אייקונים לבחירה בקטגוריות
+            - ברירת המחדל להוצאה חדשה היא כרטיס אשראי
+            - נוספה סטטיסטיקה של הוצאות לפי אמצעי תשלום
+            - ניצול התקציב החודשי מחושב לפי הוצאות בפועל ומתאפס בתחילת כל חודש
+            - השוואת קטגוריות משתמשת במזהה קבוע, כך ששינוי שם או אייקון לא מאפס את ההשוואה
+          files: dist/nihul-taktziv-v1.7.0.apk
           make_latest: true
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}

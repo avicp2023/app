@@ -243,7 +243,8 @@ public class BudgetDb extends SQLiteOpenHelper {
 
     public List<CategoryTotal> categoryTotalsIncludingRecurringForecast(String start,String end,String type) {
         Map<String,CategoryTotal> totals=new LinkedHashMap<>();
-        for(CategoryTotal item:categoryTotals(start,end,type))totals.put(item.name+"::"+item.icon,item);
+        for(CategoryTotal item:categoryTotals(start,end,type))
+            totals.put(CategoryIdentity.key(item.categoryId,item.name,item.icon),item);
         LocalDate from=LocalDate.parse(start), until=LocalDate.parse(end);
         for(RecurringRule rule:recurringRules()) {
             if(!rule.active || !type.equals(rule.type))continue;
@@ -252,9 +253,12 @@ public class BudgetDb extends SQLiteOpenHelper {
             LocalDate limit=ruleEnd.isBefore(until)?ruleEnd:until;
             while(!due.isAfter(limit)) {
                 if(!due.isBefore(from) && !hasRecurringTransaction(rule.id,due.toString())) {
-                    String key=rule.categoryName+"::"+rule.categoryIcon;
+                    String key=CategoryIdentity.key(rule.categoryId,rule.categoryName,rule.categoryIcon);
                     CategoryTotal item=totals.get(key);
-                    if(item==null){item=new CategoryTotal(rule.categoryName,rule.categoryIcon,0);totals.put(key,item);}
+                    if(item==null){
+                        item=new CategoryTotal(rule.categoryId,rule.categoryName,rule.categoryIcon,0);
+                        totals.put(key,item);
+                    }
                     item.total+=rule.amount;
                 }
                 due=nextDate(due,rule.frequency);
@@ -281,9 +285,20 @@ public class BudgetDb extends SQLiteOpenHelper {
 
     public List<CategoryTotal> categoryTotals(String start, String end, String type) {
         List<CategoryTotal> out = new ArrayList<>();
-        String sql = "SELECT category_name, category_icon, SUM(amount) AS total FROM transactions WHERE type=? AND date>=? AND date<=? GROUP BY category_name, category_icon ORDER BY total DESC";
+        String sql = "SELECT category_id, category_name, category_icon, SUM(amount) AS total FROM transactions WHERE type=? AND date>=? AND date<=? GROUP BY category_id, category_name, category_icon ORDER BY total DESC";
         try (Cursor c = getReadableDatabase().rawQuery(sql, new String[]{type, start, end})) {
-            while (c.moveToNext()) out.add(new CategoryTotal(c.getString(0), c.getString(1), c.getLong(2)));
+            while (c.moveToNext()) out.add(new CategoryTotal(c.getLong(0),c.getString(1),c.getString(2),c.getLong(3)));
+        }
+        return out;
+    }
+
+    public List<PaymentTotal> paymentTotals(String start,String end,String type) {
+        List<PaymentTotal> out=new ArrayList<>();
+        String sql="SELECT COALESCE(NULLIF(TRIM(payment),''),'לא צוין') AS payment_method, " +
+                "COALESCE(SUM(amount),0) AS total FROM transactions " +
+                "WHERE type=? AND date>=? AND date<=? GROUP BY payment_method ORDER BY total DESC";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{type,start,end})){
+            while(c.moveToNext()) out.add(new PaymentTotal(c.getString(0),c.getLong(1)));
         }
         return out;
     }
@@ -432,7 +447,17 @@ public class BudgetDb extends SQLiteOpenHelper {
         public long id, amount, categoryId, recurringId; public String type, categoryName, categoryIcon, note, date, payment;
         public TransactionRecord(long id,String type,long amount,long categoryId,String name,String icon,String note,String date,String payment,long recurringId){this.id=id;this.type=type;this.amount=amount;this.categoryId=categoryId;this.categoryName=name;this.categoryIcon=icon;this.note=note;this.date=date;this.payment=payment;this.recurringId=recurringId;}
     }
-    public static class CategoryTotal { public String name,icon; public long total; public CategoryTotal(String n,String i,long t){name=n;icon=i;total=t;} }
+    public static class CategoryTotal {
+        public long categoryId,total;
+        public String name,icon;
+        public CategoryTotal(String n,String i,long t){this(0,n,i,t);}
+        public CategoryTotal(long id,String n,String i,long t){categoryId=id;name=n;icon=i;total=t;}
+    }
+    public static class PaymentTotal {
+        public String method;
+        public long total;
+        public PaymentTotal(String method,long total){this.method=method;this.total=total;}
+    }
     public static class RecurringRule {
         public long id,amount,categoryId; public String type,categoryName,categoryIcon,note,frequency,nextDue,endDate; public boolean active;
         public RecurringRule(long id,String type,long amount,long categoryId,String name,String icon,String note,String frequency,String nextDue,String endDate,boolean active){this.id=id;this.type=type;this.amount=amount;this.categoryId=categoryId;this.categoryName=name;this.categoryIcon=icon;this.note=note;this.frequency=frequency;this.nextDue=nextDue;this.endDate=endDate;this.active=active;}
