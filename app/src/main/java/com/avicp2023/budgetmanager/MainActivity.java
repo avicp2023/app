@@ -837,22 +837,22 @@ public class MainActivity extends Activity {
 
         LocalDate previousMonth=today.minusMonths(1);
         LocalDate previousStart=previousMonth.withDayOfMonth(1);
-        int comparisonDay=Math.min(today.getDayOfMonth(),previousStart.lengthOfMonth());
-        LocalDate currentPeriodEnd=today;
-        LocalDate previousPeriodEnd=previousStart.withDayOfMonth(comparisonDay);
+        LocalDate previousPeriodEnd=previousMonth.withDayOfMonth(previousMonth.lengthOfMonth());
 
-        List<BudgetDb.CategoryTotal> currentExpenses=db.categoryTotals(
-                monthStart.toString(),currentPeriodEnd.toString(),"EXPENSE");
-        List<BudgetDb.CategoryTotal> previousExpenses=db.categoryTotals(
+        // Compare complete calendar months. The current month includes upcoming
+        // recurring charges that have not yet become posted transactions.
+        List<BudgetDb.CategoryTotal> currentExpenses=db.categoryTotalsIncludingRecurringForecast(
+                monthStart.toString(),monthEnd.toString(),"EXPENSE");
+        List<BudgetDb.CategoryTotal> previousExpenses=db.categoryTotalsIncludingRecurringForecast(
                 previousStart.toString(),previousPeriodEnd.toString(),"EXPENSE");
-        List<BudgetDb.CategoryTotal> currentIncomes=db.categoryTotals(
-                monthStart.toString(),currentPeriodEnd.toString(),"INCOME");
-        List<BudgetDb.CategoryTotal> previousIncomes=db.categoryTotals(
+        List<BudgetDb.CategoryTotal> currentIncomes=db.categoryTotalsIncludingRecurringForecast(
+                monthStart.toString(),monthEnd.toString(),"INCOME");
+        List<BudgetDb.CategoryTotal> previousIncomes=db.categoryTotalsIncludingRecurringForecast(
                 previousStart.toString(),previousPeriodEnd.toString(),"INCOME");
 
         addText(b,"השוואה לחודש הקודם",18,Color.rgb(20,48,91),true,0,4);
         DateTimeFormatter shortDate=DateTimeFormatter.ofPattern("dd/MM");
-        addText(b,"אותו טווח ימים: "+monthStart.format(shortDate)+"–"+currentPeriodEnd.format(shortDate)+
+        addText(b,"חודש מלא כולל הוראות מחזוריות: "+monthStart.format(shortDate)+"–"+monthEnd.format(shortDate)+
                 " לעומת "+previousStart.format(shortDate)+"–"+previousPeriodEnd.format(shortDate),
                 11,Color.rgb(103,122,148),false,0,10);
         addText(b,"הוצאות לפי קטגוריה",15,Color.rgb(20,48,91),true,0,6);
@@ -870,7 +870,7 @@ public class MainActivity extends Activity {
         addBreakdown(b,db.categoryTotalsIncludingRecurringForecast(monthStart.toString(),monthEnd.toString(),"INCOME"),"INCOME");
         addText(b,"הוצאות לפי קטגוריה – השנה",16,Color.rgb(20,48,91),true,0,8);
         addBreakdown(b,db.categoryTotals(yearStart.toString(),today.toString(),"EXPENSE"),"EXPENSE");
-        addText(b,"סיכומי החודש כוללים גם הוראות מחזוריות שצפויות בהמשך החודש; השוואת הקטגוריות והוצאות לפי אמצעי תשלום מתייחסות לתנועות בפועל עד היום.",
+        addText(b,"סיכומי החודש כוללים גם הוראות מחזוריות שצפויות בהמשך החודש; השוואת הקטגוריות מציגה חודש מלא וכוללת גם חיובים מחזוריים עתידיים שעדיין לא נרשמו כתנועה.",
                 11,Color.rgb(103,122,148),false,0,12);
     }
 
