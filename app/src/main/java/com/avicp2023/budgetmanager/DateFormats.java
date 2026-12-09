@@ -16,7 +16,9 @@ public final class DateFormats {
         try {
             return LocalDate.parse(value).toString();
         } catch(Exception ignored) { }
-        String[] parts=value.split("/",-1);
+        // Accept Israeli display date, including one-digit day/month and
+        // common separators. ISO yyyy-MM-dd is handled by LocalDate.parse above.
+        String[] parts=value.split("[/.-]",-1);
         if(parts.length!=3) return null;
         try {
             int day=Integer.parseInt(parts[0]);

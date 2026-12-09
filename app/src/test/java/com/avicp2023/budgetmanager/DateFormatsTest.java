@@ -17,4 +17,12 @@ public class DateFormatsTest {
     @Test public void rejectsInvalidCalendarDates() {
         assertNull(DateFormats.toIso("31/02/26"));
     }
+    @Test public void normalizesDateUsedInTransactionSearch() {
+        assertEquals("2026-12-09",DateFormats.toIso("09/12/26"));
+        assertEquals("2026-12-09",DateFormats.toIso("9/12/26"));
+        assertEquals("2026-12-09",DateFormats.toIso("09.12.26"));
+    }
+    @Test public void normalizesIsoDateSearchWithoutChangingIt() {
+        assertEquals("2026-12-09",DateFormats.toIso("2026-12-09"));
+    }
 }

@@ -200,9 +200,15 @@ public class BudgetDb extends SQLiteOpenHelper {
             String value=query.trim();
             String q="%"+value+"%";
             Long cents=parseAmountSearch(value);
+            String exactDate=DateFormats.toIso(value);
             if(cents!=null){
                 sql.append(" AND (note LIKE ? OR category_name LIKE ? OR date LIKE ? OR amount=?)");
                 args.add(q);args.add(q);args.add(q);args.add(String.valueOf(cents));
+            }else if(exactDate!=null){
+                // Dates are stored as ISO (yyyy-MM-dd), while the UI displays DD/MM/YY.
+                // Normalize the query and compare the stored date directly.
+                sql.append(" AND (date=? OR note LIKE ? OR category_name LIKE ?)");
+                args.add(exactDate);args.add(q);args.add(q);
             }else{
                 sql.append(" AND (note LIKE ? OR category_name LIKE ? OR date LIKE ?)");
                 args.add(q);args.add(q);args.add(q);
