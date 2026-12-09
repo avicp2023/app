@@ -1302,7 +1302,7 @@ public class MainActivity extends Activity {
             TextView tab=text(labels[i],12,Color.rgb(45,92,158),true);
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(dp(6),dp(9),dp(6),dp(9));
-            tab.setOnClickListener(v->{categoryDetailPeriod=index;renderCategoryTransactionsPage();});
+            tab.setOnClickListener(v->{categoryDetailPeriod=index;render();});
             tabViews[i]=tab;
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);
             if(i>0)lp.setMargins(dp(5),0,0,0);
@@ -1543,7 +1543,7 @@ public class MainActivity extends Activity {
         backup.addView(actionButton("ייצוא תנועות ל־CSV",Color.rgb(26,83,166),()->csvIntent()),params(-1,dp(45),0,dp(8),0,0));
         backup.addView(actionButton("שחזור מגיבוי",Color.rgb(103,122,148),()->restoreIntent()),params(-1,dp(45),0,dp(8),0,0));
         b.addView(backup,params(-1,-2,0,0,0,12));
-        b.addView(infoCard("גרסה","ניהול תקציב 2.2.0",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
+        b.addView(infoCard("גרסה","ניהול תקציב 2.2.1",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
         addText(b,"הנתונים נשמרים מקומית בלבד. האפליקציה אינה דורשת הרשאת אינטרנט.",11,Color.rgb(103,122,148),false,0,10);
     }
 

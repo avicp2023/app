@@ -62,7 +62,7 @@ jobs:
         run: |
           gradle --no-daemon clean :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v2.2.0.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v2.2.1.apk
 
       - name: Verify signature against current release
         shell: bash
@@ -72,24 +72,24 @@ jobs:
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           NEW_CERT=$("$SIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')
           test -n "$NEW_CERT"
-          curl -fsSL "https://github.com/avicp2023/app/releases/download/v2.1.0/nihul-taktziv-v2.1.0.apk" -o /tmp/current-stable.apk
+          curl -fsSL "https://github.com/avicp2023/app/releases/download/v2.2.0/nihul-taktziv-v2.2.0.apk" -o /tmp/current-stable.apk
           CURRENT_CERT=$("$SIGNER" verify --print-certs /tmp/current-stable.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')
           echo "New certificate: $NEW_CERT"
           echo "Current certificate: $CURRENT_CERT"
           if [ "$NEW_CERT" != "$CURRENT_CERT" ]; then
-            echo "::error::APK signing certificate differs from v2.1.0. Refusing to publish."
+            echo "::error::APK signing certificate differs from v2.2.0. Refusing to publish."
             exit 1
           fi
-          echo "Signature matches v2.1.0."
+          echo "Signature matches v2.2.0."
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.2.0
+          tag_name: v2.2.1
           target_commitish: budget-manager
-          name: ניהול תקציב v2.2.0
+          name: ניהול תקציב v2.2.1
           body: |
-            גרסה 2.2.0 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
+            גרסה 2.2.1 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
 
             - תיקון חלונות הזנה: טפסים נפתחים כגיליון מסך מתכווץ, אזור הגלילה משתנה עם גובה המקלדת, וכפתורי שמירה וביטול נשארים זמינים
             - שיפור PIN: תמיכה בספרות מקומיות של מקלדות שונות, הצגת הספרות בזמן ההקלדה ובדיקת תקינות מיד לאחר השמירה
@@ -126,7 +126,8 @@ jobs:
             - מתוך מסך הקטגוריה ניתן לפתוח כל תנועה ולערוך או למחוק אותה כמו במסך התנועות
             - חיובים עתידיים מהוראות מחזוריות מוצגים בנפרד מהתנועות שנרשמו בפועל
             - פירוט ההוראות המחזוריות הורחב: סוג התנועה, סכום, קטגוריה, תיאור, תדירות, תאריך הבא, תאריך סיום ואמצעי התשלום שנרשם
-          files: dist/nihul-taktziv-v2.2.0.apk
+            - תיקון רענון מסך הקטגוריה בעת מעבר בין שבוע, חודש ושנה
+          files: dist/nihul-taktziv-v2.2.1.apk
           make_latest: true
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
