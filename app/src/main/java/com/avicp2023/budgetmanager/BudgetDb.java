@@ -230,6 +230,44 @@ public class BudgetDb extends SQLiteOpenHelper {
         }catch(Exception ignored){return null;}
     }
 
+    public List<TransactionRecord> potentialDuplicateExpenses(String since,int limit) {
+        List<TransactionRecord> out=new ArrayList<>();
+        String sql="SELECT t.* FROM transactions t WHERE t.type='EXPENSE' AND t.recurring_id=0 AND t.date>=? " +
+                "AND EXISTS (SELECT 1 FROM transactions x WHERE x._id<t._id AND x.type=t.type " +
+                "AND x.recurring_id=0 AND x.category_id=t.category_id AND x.amount=t.amount " +
+                "AND x.date=t.date AND COALESCE(x.payment,'')=COALESCE(t.payment,'')) " +
+                "ORDER BY t.date DESC,t._id DESC LIMIT ?";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{since,String.valueOf(limit)})){
+            while(c.moveToNext())out.add(readTransaction(c));
+        }
+        return out;
+    }
+
+    public List<TransactionRecord> unusualExpenses(String lookbackStart,int limit) {
+        List<TransactionRecord> out=new ArrayList<>();
+        String sql="SELECT * FROM transactions WHERE type='EXPENSE' AND recurring_id=0 AND date>=? " +
+                "ORDER BY date DESC,_id DESC LIMIT 60";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{lookbackStart})){
+            while(c.moveToNext()){
+                TransactionRecord tx=readTransaction(c);
+                long count=0;
+                double average=0;
+                String historySql="SELECT COUNT(*),COALESCE(AVG(amount),0) FROM transactions " +
+                        "WHERE type='EXPENSE' AND recurring_id=0 AND category_id=? AND date>=? AND date<? AND _id<>?";
+                try(Cursor history=getReadableDatabase().rawQuery(historySql,new String[]{
+                        String.valueOf(tx.categoryId),lookbackStart,tx.date,String.valueOf(tx.id)})){
+                    if(history.moveToFirst()){count=history.getLong(0);average=history.getDouble(1);}
+                }
+                long threshold=count>=2?Math.max(25000L,(long)(average*2.5)):100000L;
+                if(tx.amount>=threshold){
+                    out.add(tx);
+                    if(out.size()>=limit)break;
+                }
+            }
+        }
+        return out;
+    }
+
     public List<TransactionRecord> categoryTransactions(long categoryId,String type,String start,String end) {
         List<TransactionRecord> out=new ArrayList<>();
         String sql="SELECT * FROM transactions WHERE category_id=? AND type=? AND date>=? AND date<=? ORDER BY date DESC, _id DESC";
@@ -259,6 +297,13 @@ public class BudgetDb extends SQLiteOpenHelper {
         if (start != null) { sql.append(" AND date>=?"); args.add(start); }
         if (end != null) { sql.append(" AND date<=?"); args.add(end); }
         try (Cursor c = getReadableDatabase().rawQuery(sql.toString(), args.toArray(new String[0]))) { return c.moveToFirst() ? c.getLong(0) : 0; }
+    }
+
+    public long sumNonRecurring(String type,String start,String end) {
+        String sql="SELECT COALESCE(SUM(amount),0) FROM transactions WHERE type=? AND recurring_id=0 AND date>=? AND date<=?";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{type,start,end})){
+            return c.moveToFirst()?c.getLong(0):0;
+        }
     }
 
     /** Posted transactions plus scheduled occurrences still due later in the selected range. */

@@ -410,6 +410,7 @@ public class MainActivity extends Activity {
         addSummaryPair(b,
                 summaryCard("הכנסות החודש",income,"↗",Color.rgb(53,130,111)),
                 summaryCard("הוצאות החודש",expense,"↘",Color.rgb(177,91,103)),14);
+        renderFinanceInsights(b,today,balance,income,expense,mBudget);
         addText(b,"תקציבים",16,Color.rgb(18,45,86),true,0,8);
         b.addView(budgetCard("תקציב חודשי · "+today.format(DateTimeFormatter.ofPattern("MM/yyyy")),mBudget,monthlyBudgetUse),params(-1,-2,0,0,0,4));
         addText(b,"הניצול מתאפס אוטומטית ב־1 בחודש וכולל הוצאות שנרשמו והוראות מחזוריות הצפויות החודש.",10,Color.rgb(103,122,148),false,0,10);
@@ -424,6 +425,148 @@ public class MainActivity extends Activity {
         quick.addView(actionButton("＋ הוצאה",Color.rgb(177,91,103),()->showTransactionDialog("EXPENSE",null)),new LinearLayout.LayoutParams(0,dp(48),1));
         quick.addView(actionButton("＋ הכנסה",Color.rgb(31,103,210),()->showTransactionDialog("INCOME",null)),new LinearLayout.LayoutParams(0,dp(48),1));
         b.addView(quick,params(-1,-2,0,0,0,14));
+    }
+
+    private void renderFinanceInsights(LinearLayout parent,LocalDate today,long balance,
+                                       long projectedIncome,long projectedExpense,long monthlyBudget) {
+        LocalDate monthStart=today.withDayOfMonth(1);
+        LocalDate monthEnd=today.withDayOfMonth(today.lengthOfMonth());
+        LocalDate tomorrow=today.plusDays(1);
+
+        long futureRecurringExpenses=tomorrow.isAfter(monthEnd)?0:Math.max(0,
+                db.sumIncludingRecurringForecast("EXPENSE",tomorrow.toString(),monthEnd.toString())-
+                db.sum("EXPENSE",tomorrow.toString(),monthEnd.toString()));
+        long freeToSpend=FinanceInsights.freeToSpend(balance,futureRecurringExpenses,
+                monthlyBudget,projectedExpense);
+
+        LinearLayout freeCard=card();
+        freeCard.addView(text("כמה באמת נשאר לי להוציא?",15,Color.rgb(20,48,91),true));
+        freeCard.addView(text(money(freeToSpend),27,freeToSpend>0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
+        freeCard.addView(text("אחרי התחייבויות מחזוריות שעדיין צפויות החודש"+
+                (monthlyBudget>0?" ובהתחשב בתקציב החודשי.":"."),10,Color.rgb(103,122,148),false));
+        parent.addView(freeCard,params(-1,-2,0,0,0,9));
+
+        int elapsedDays=today.getDayOfMonth();
+        int remainingDays=Math.max(0,monthEnd.getDayOfMonth()-elapsedDays);
+        long nonRecurringExpensesToDate=db.sumNonRecurring("EXPENSE",monthStart.toString(),today.toString());
+        long averageDaily=elapsedDays<=0?0:nonRecurringExpensesToDate/elapsedDays;
+        long expectedVariableExpenses=averageDaily*remainingDays;
+        long futureRecurringIncome=tomorrow.isAfter(monthEnd)?0:Math.max(0,
+                db.sumIncludingRecurringForecast("INCOME",tomorrow.toString(),monthEnd.toString())-
+                db.sum("INCOME",tomorrow.toString(),monthEnd.toString()));
+        long forecastEndBalance=FinanceInsights.projectedEndBalance(balance,futureRecurringIncome,
+                futureRecurringExpenses,averageDaily,remainingDays);
+
+        LinearLayout forecastCard=card();
+        forecastCard.addView(text("תחזית ליתרה בסוף החודש",15,Color.rgb(20,48,91),true));
+        forecastCard.addView(text(money(forecastEndBalance),23,
+                forecastEndBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
+        forecastCard.addView(text("הכנסה חזויה החודש: "+money(projectedIncome)+" · הוצאה חזויה: "+money(projectedExpense),
+                11,Color.rgb(45,92,158),true));
+        forecastCard.addView(text("כולל חיובים והכנסות מחזוריים שטרם נרשמו והערכת ההוצאות המשתנות לפי הקצב עד היום.",
+                10,Color.rgb(103,122,148),false));
+        forecastCard.addView(text("הערכה בלבד · "+remainingDays+" ימים נותרו בחודש",
+                10,Color.rgb(103,122,148),false));
+        parent.addView(forecastCard,params(-1,-2,0,0,0,9));
+
+        renderBudgetAlerts(parent,today,projectedExpense,monthlyBudget);
+        renderSavingsGoal(parent);
+        renderWeeklySummary(parent,today);
+        renderSuspiciousTransactions(parent,today);
+    }
+
+    private void renderBudgetAlerts(LinearLayout parent,LocalDate today,long monthExpense,long monthlyBudget) {
+        List<String> alerts=new ArrayList<>();
+        if(monthlyBudget>0){
+            int pct=FinanceInsights.budgetUsagePercent(monthExpense,monthlyBudget);
+            if(pct>=100)alerts.add("חריגה מהתקציב החודשי הכללי: "+pct+"% ("+money(monthExpense-monthlyBudget)+" מעל התקציב).");
+            else if(pct>=80)alerts.add("נוצלו "+pct+"% מהתקציב החודשי הכללי. כדאי לעקוב אחרי ההוצאות שנותרו.");
+        }
+        LocalDate start=today.withDayOfMonth(1),end=today.withDayOfMonth(today.lengthOfMonth());
+        Map<Long,Long> categoryAmounts=new LinkedHashMap<>();
+        for(BudgetDb.CategoryTotal item:db.categoryTotalsIncludingRecurringForecast(start.toString(),end.toString(),"EXPENSE"))
+            categoryAmounts.put(item.categoryId,item.total);
+        for(BudgetDb.Category category:db.categories("EXPENSE")){
+            if(category.monthlyBudget<=0)continue;
+            long used=categoryAmounts.containsKey(category.id)?categoryAmounts.get(category.id):0;
+            int pct=FinanceInsights.budgetUsagePercent(used,category.monthlyBudget);
+            if(pct>=100)alerts.add(category.icon+" "+category.name+": חריגה של "+money(used-category.monthlyBudget)+".");
+            else if(pct>=80)alerts.add(category.icon+" "+category.name+": נוצלו "+pct+"% מהתקציב.");
+        }
+        if(alerts.isEmpty())return;
+        LinearLayout c=card();
+        c.addView(text("התראות תקציב",15,Color.rgb(20,48,91),true));
+        for(String alert:alerts){
+            TextView line=text("⚠ "+alert,12,Color.rgb(165,91,30),true);
+            line.setPadding(0,dp(7),0,dp(3));
+            c.addView(line);
+        }
+        parent.addView(c,params(-1,-2,0,0,0,9));
+    }
+
+    private void renderSavingsGoal(LinearLayout parent) {
+        long target=settingLong("savings_goal_amount");
+        if(target<=0)return;
+        long saved=settingLong("savings_goal_saved");
+        String name=db.getSetting("savings_goal_name","יעד החיסכון");
+        if(name==null||name.trim().isEmpty())name="יעד החיסכון";
+        int pct=(int)Math.min(100,Math.round(Math.max(0,saved)*100.0/target));
+        LinearLayout c=card();
+        c.addView(text("יעד חיסכון · "+name,15,Color.rgb(20,48,91),true));
+        c.addView(text(money(saved)+" מתוך "+money(target),14,Color.rgb(45,92,158),true));
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);bar.setProgress(pct);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(37,99,235)));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(232,238,247)));
+        c.addView(bar,params(-1,8,0,8,0,5));
+        long remaining=Math.max(0,target-saved);
+        c.addView(text(pct+"% הושלמו · נותרו "+money(remaining),11,
+                pct>=100?Color.rgb(35,145,112):Color.rgb(103,122,148),true));
+        parent.addView(c,params(-1,-2,0,0,0,9));
+    }
+
+    private void renderWeeklySummary(LinearLayout parent,LocalDate today) {
+        LocalDate weekStart=today.with(java.time.temporal.TemporalAdjusters.previousOrSame(
+                java.time.DayOfWeek.MONDAY));
+        long income=db.sum("INCOME",weekStart.toString(),today.toString());
+        long expense=db.sum("EXPENSE",weekStart.toString(),today.toString());
+        List<BudgetDb.CategoryTotal> categories=db.categoryTotals(
+                weekStart.toString(),today.toString(),"EXPENSE");
+        LinearLayout c=card();
+        c.addView(text("הסיכום השבועי שלך",15,Color.rgb(20,48,91),true));
+        c.addView(text(DateFormats.display(weekStart.toString())+" – "+DateFormats.display(today.toString()),
+                10,Color.rgb(103,122,148),false));
+        addSummaryPair(c,summaryCard("הכנסות השבוע",income,"↗",Color.rgb(35,145,112)),
+                summaryCard("הוצאות השבוע",expense,"↘",Color.rgb(190,74,91)),5);
+        long net=income-expense;
+        c.addView(text("מאזן השבוע: "+money(net),12,
+                net>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
+        if(!categories.isEmpty()){
+            BudgetDb.CategoryTotal top=categories.get(0);
+            c.addView(text("הקטגוריה המובילה בהוצאות: "+top.icon+" "+top.name+" · "+money(top.total),
+                    11,Color.rgb(45,92,158),false));
+        }
+        parent.addView(c,params(-1,-2,0,0,0,9));
+    }
+
+    private void renderSuspiciousTransactions(LinearLayout parent,LocalDate today) {
+        LocalDate since=today.minusDays(30);
+        List<BudgetDb.TransactionRecord> duplicates=db.potentialDuplicateExpenses(since.toString(),3);
+        List<BudgetDb.TransactionRecord> unusual=db.unusualExpenses(today.minusDays(90).toString(),3);
+        if(duplicates.isEmpty()&&unusual.isEmpty())return;
+        LinearLayout c=card();
+        c.addView(text("תנועות שכדאי לבדוק",15,Color.rgb(20,48,91),true));
+        for(BudgetDb.TransactionRecord t:duplicates){
+            c.addView(text("תנועה חשודה ככפולה: "+t.categoryName+" · "+money(t.amount)+
+                    " · "+DateFormats.display(t.date),11,Color.rgb(165,91,30),true),params(-1,-2,0,dp(7),0,0));
+        }
+        for(BudgetDb.TransactionRecord t:unusual){
+            c.addView(text("הוצאה גבוהה מהרגיל: "+t.categoryName+" · "+money(t.amount)+
+                    " · "+DateFormats.display(t.date),11,Color.rgb(165,91,30),true),params(-1,-2,0,dp(7),0,0));
+        }
+        c.addView(text("הסימונים הם הצעות לבדיקה בלבד; אין מחיקה או שינוי אוטומטי של תנועות.",
+                10,Color.rgb(103,122,148),false),params(-1,-2,0,dp(8),0,0));
+        parent.addView(c,params(-1,-2,0,0,0,9));
     }
 
     private void addSummaryPair(LinearLayout parent,View first,View second,int bottomMargin) {
@@ -1213,14 +1356,29 @@ public class MainActivity extends Activity {
         EditText opening=edit("יתרת פתיחה בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText monthly=edit("תקציב חודשי בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText yearly=edit("תקציב שנתי בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText savingsName=edit("שם יעד החיסכון (למשל חופשה או רכב)",InputType.TYPE_CLASS_TEXT);
+        EditText savingsTarget=edit("סכום יעד החיסכון בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText savingsSaved=edit("כמה כבר נחסך בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         opening.setText(formatInput(settingLong("opening_balance")));monthly.setText(formatInput(settingLong("monthly_budget")));yearly.setText(formatInput(settingLong("yearly_budget")));
+        savingsName.setText(db.getSetting("savings_goal_name",""));
+        savingsTarget.setText(formatInput(settingLong("savings_goal_amount")));
+        savingsSaved.setText(formatInput(settingLong("savings_goal_saved")));
         moneySettings.addView(fieldLabel("יתרת פתיחה"));moneySettings.addView(opening);
         moneySettings.addView(fieldLabel("תקציב חודשי"));moneySettings.addView(monthly);
         moneySettings.addView(fieldLabel("תקציב שנתי"));moneySettings.addView(yearly);
-        moneySettings.addView(actionButton("שמירת הגדרות תקציב",Color.rgb(31,103,210),()->{
+        moneySettings.addView(fieldLabel("יעד חיסכון"));
+        moneySettings.addView(savingsName);
+        moneySettings.addView(fieldLabel("סכום היעד"));
+        moneySettings.addView(savingsTarget);
+        moneySettings.addView(fieldLabel("סכום שנחסך עד היום"));
+        moneySettings.addView(savingsSaved);
+        moneySettings.addView(actionButton("שמירת הגדרות תקציב ויעד חיסכון",Color.rgb(31,103,210),()->{
             db.setSetting("opening_balance",String.valueOf(parseMoney(opening.getText().toString())));
             db.setSetting("monthly_budget",String.valueOf(parseMoney(monthly.getText().toString())));
             db.setSetting("yearly_budget",String.valueOf(parseMoney(yearly.getText().toString())));
+            db.setSetting("savings_goal_name",savingsName.getText().toString().trim());
+            db.setSetting("savings_goal_amount",String.valueOf(parseMoney(savingsTarget.getText().toString())));
+            db.setSetting("savings_goal_saved",String.valueOf(parseMoney(savingsSaved.getText().toString())));
             toast("ההגדרות נשמרו");render();
         }),params(-1,dp(46),0,dp(10),0,0));
         b.addView(moneySettings,params(-1,-2,0,0,0,12));
