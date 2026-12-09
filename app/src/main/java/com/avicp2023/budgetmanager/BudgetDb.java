@@ -189,7 +189,22 @@ public class BudgetDb extends SQLiteOpenHelper {
         getWritableDatabase().update("transactions", v, "_id=?", new String[]{String.valueOf(id)});
     }
 
-    public void deleteTransaction(long id) { getWritableDatabase().delete("transactions", "_id=?", new String[]{String.valueOf(id)}); }
+    public void deleteTransaction(long id) {
+        getWritableDatabase().delete("transactions", "_id=?", new String[]{String.valueOf(id)});
+    }
+
+    /** Remove a recurring rule and every transaction occurrence it generated, atomically. */
+    public void deleteRecurringAndTransactions(long recurringId) {
+        SQLiteDatabase database=getWritableDatabase();
+        database.beginTransaction();
+        try {
+            database.delete("transactions","recurring_id=?",new String[]{String.valueOf(recurringId)});
+            database.delete("recurring","_id=?",new String[]{String.valueOf(recurringId)});
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
 
     public List<TransactionRecord> transactions(String query, String filter) {
         List<TransactionRecord> out = new ArrayList<>();
@@ -523,7 +538,7 @@ public class BudgetDb extends SQLiteOpenHelper {
     public static class Category {
         public long id, monthlyBudget, yearlyBudget; public String name, icon, type;
         public Category(long id,String name,String icon,String type,long monthly,long yearly){this.id=id;this.name=name;this.icon=icon;this.type=type;this.monthlyBudget=monthly;this.yearlyBudget=yearly;}
-        @Override public String toString(){return icon+" "+name;}
+        @Override public String toString(){return (icon!=null&&icon.startsWith("IMG:")?"🖼️":icon)+" "+name;}
     }
     public static class TransactionRecord {
         public long id, amount, categoryId, recurringId; public String type, categoryName, categoryIcon, note, date, payment;
