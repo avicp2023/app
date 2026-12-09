@@ -196,10 +196,41 @@ public class BudgetDb extends SQLiteOpenHelper {
         StringBuilder sql = new StringBuilder("SELECT * FROM transactions WHERE 1=1");
         List<String> args = new ArrayList<>();
         if (!"ALL".equals(filter)) { sql.append(" AND type=?"); args.add(filter); }
-        if (query != null && !query.trim().isEmpty()) { sql.append(" AND (note LIKE ? OR category_name LIKE ? OR date LIKE ?)"); String q = "%" + query.trim() + "%"; args.add(q); args.add(q); args.add(q); }
+        if (query != null && !query.trim().isEmpty()) {
+            String value=query.trim();
+            String q="%"+value+"%";
+            Long cents=parseAmountSearch(value);
+            if(cents!=null){
+                sql.append(" AND (note LIKE ? OR category_name LIKE ? OR date LIKE ? OR amount=?)");
+                args.add(q);args.add(q);args.add(q);args.add(String.valueOf(cents));
+            }else{
+                sql.append(" AND (note LIKE ? OR category_name LIKE ? OR date LIKE ?)");
+                args.add(q);args.add(q);args.add(q);
+            }
+        }
         sql.append(" ORDER BY date DESC, _id DESC");
         try (Cursor c = getReadableDatabase().rawQuery(sql.toString(), args.toArray(new String[0]))) {
             while (c.moveToNext()) out.add(readTransaction(c));
+        }
+        return out;
+    }
+
+    private Long parseAmountSearch(String input) {
+        String value=input.replace("₪","").replace(",","").replace(" ","");
+        if(!value.matches("[0-9]+(\\.[0-9]{1,2})?")) return null;
+        try{
+            return new java.math.BigDecimal(value).setScale(2,java.math.RoundingMode.HALF_UP)
+                    .movePointRight(2).longValueExact();
+        }catch(Exception ignored){return null;}
+    }
+
+    public List<TransactionRecord> categoryTransactions(long categoryId,String type,String start,String end) {
+        List<TransactionRecord> out=new ArrayList<>();
+        String sql="SELECT * FROM transactions WHERE category_id=? AND type=? AND date>=? AND date<=? ORDER BY date DESC, _id DESC";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{
+                String.valueOf(categoryId),type,start,end
+        })){
+            while(c.moveToNext()) out.add(readTransaction(c));
         }
         return out;
     }
