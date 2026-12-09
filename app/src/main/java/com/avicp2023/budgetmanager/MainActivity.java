@@ -1734,11 +1734,13 @@ public class MainActivity extends Activity {
         Bitmap scaled=Bitmap.createScaledBitmap(square,96,96,true);
         ByteArrayOutputStream output=new ByteArrayOutputStream();
         boolean compressed=scaled.compress(Bitmap.CompressFormat.PNG,100,output);
-        if(decoded!=square&&decoded!=scaled)decoded.recycle();
-        if(square!=scaled)square.recycle();
-        if(scaled!=square)scaled.recycle();
-        if(!compressed)throw new IllegalStateException("לא ניתן להמיר את התמונה ל־PNG");
         byte[] bytes=output.toByteArray();
+        // Recycle each distinct bitmap only after compression (createBitmap/createScaledBitmap
+        // may return the same object when the source already has the requested dimensions).
+        if(decoded!=scaled)decoded.recycle();
+        if(square!=decoded&&square!=scaled)square.recycle();
+        scaled.recycle();
+        if(!compressed)throw new IllegalStateException("לא ניתן להמיר את התמונה ל־PNG");
         if(bytes.length>120000)throw new IllegalArgumentException("התמונה גדולה מדי לאחר ההמרה");
         return "IMG:"+Base64.encodeToString(bytes,Base64.NO_WRAP);
     }
