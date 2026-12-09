@@ -1020,6 +1020,10 @@ public class MainActivity extends Activity {
         LocalDate periodStart=selectedRange[0],periodEnd=selectedRange[1];
         addText(b,periodLabels[statisticsPeriod]+" · "+DateFormats.display(periodStart.toString())+
                 " – "+DateFormats.display(periodEnd.toString()),13,Color.rgb(45,92,158),true,0,8);
+        if(statisticsPeriod==1 && budgetCycleStartDay()!=1) {
+            addText(b,"החודש מחושב לפי מחזור התקציב שמתחיל ביום "+
+                    budgetCycleStartDay()+" בכל חודש.",10,Color.rgb(103,122,148),false,0,8);
+        }
 
         long periodIncome=db.sumIncludingRecurringForecast("INCOME",periodStart.toString(),periodEnd.toString());
         long periodExpense=db.sumIncludingRecurringForecast("EXPENSE",periodStart.toString(),periodEnd.toString());
@@ -1049,11 +1053,12 @@ public class MainActivity extends Activity {
         addText(b,"לחץ על קטגוריה כדי לראות את התנועות והסכומים לפי שבוע, חודש או שנה.",
                 10,Color.rgb(103,122,148),false,0,12);
 
-        LocalDate monthStart=today.withDayOfMonth(1);
-        LocalDate monthEnd=today.withDayOfMonth(today.lengthOfMonth());
-        LocalDate previousMonth=today.minusMonths(1);
-        LocalDate previousStart=previousMonth.withDayOfMonth(1);
-        LocalDate previousEnd=previousMonth.withDayOfMonth(previousMonth.lengthOfMonth());
+        LocalDate[] currentCycle=BudgetCycle.range(today,budgetCycleStartDay());
+        LocalDate[] previousCycle=BudgetCycle.previousRange(today,budgetCycleStartDay());
+        LocalDate monthStart=currentCycle[0];
+        LocalDate monthEnd=currentCycle[1];
+        LocalDate previousStart=previousCycle[0];
+        LocalDate previousEnd=previousCycle[1];
         List<BudgetDb.CategoryTotal> currentExpenses=db.categoryTotalsIncludingRecurringForecast(
                 monthStart.toString(),monthEnd.toString(),"EXPENSE");
         List<BudgetDb.CategoryTotal> previousExpenses=db.categoryTotalsIncludingRecurringForecast(
@@ -1063,8 +1068,8 @@ public class MainActivity extends Activity {
         List<BudgetDb.CategoryTotal> previousIncomes=db.categoryTotalsIncludingRecurringForecast(
                 previousStart.toString(),previousEnd.toString(),"INCOME");
 
-        addText(b,"השוואה לחודש הקודם",18,Color.rgb(20,48,91),true,0,4);
-        addText(b,"חודש מלא כולל הוראות מחזוריות: "+DateFormats.display(monthStart.toString())+
+        addText(b,"השוואה למחזור הקודם",18,Color.rgb(20,48,91),true,0,4);
+        addText(b,"מחזור מלא כולל הוראות מחזוריות: "+DateFormats.display(monthStart.toString())+
                 " – "+DateFormats.display(monthEnd.toString())+" לעומת "+
                 DateFormats.display(previousStart.toString())+" – "+DateFormats.display(previousEnd.toString()),
                 11,Color.rgb(103,122,148),false,0,10);
@@ -1085,13 +1090,12 @@ public class MainActivity extends Activity {
             LocalDate start=today.withDayOfYear(1);
             return new LocalDate[]{start,start.withDayOfYear(start.lengthOfYear())};
         }
-        LocalDate start=today.withDayOfMonth(1);
-        return new LocalDate[]{start,start.withDayOfMonth(start.lengthOfMonth())};
+        return BudgetCycle.range(today,budgetCycleStartDay());
     }
 
     private void addPaymentBreakdown(LinearLayout parent,List<BudgetDb.PaymentTotal> totals) {
         if(totals.isEmpty()){
-            parent.addView(emptyMessage("עדיין אין הוצאות מתועדות בחודש הנוכחי."));
+            parent.addView(emptyMessage("עדיין אין הוצאות מתועדות בתקופה הנוכחית."));
             return;
         }
         long total=0;
@@ -1253,15 +1257,15 @@ public class MainActivity extends Activity {
             entry.addView(titleLine);
 
             LinearLayout details=row();
-            TextView previousAmount=text("בחודש הקודם: "+money(item.previous),11,Color.rgb(103,122,148),false);
+            TextView previousAmount=text("במחזור הקודם: "+money(item.previous),11,Color.rgb(103,122,148),false);
             details.addView(previousAmount,new LinearLayout.LayoutParams(0,-2,1));
             long difference=item.current-item.previous;
             int changeColor=Color.rgb(103,122,148);
             String changeText;
             if(item.previous==0 && item.current==0) {
-                changeText="ללא פעילות בשני החודשים";
+                changeText="ללא פעילות בשני המחזורים";
             } else if(item.previous==0) {
-                changeText="חדש החודש";
+                changeText="חדש במחזור הנוכחי";
                 changeColor=income?Color.rgb(53,130,111):Color.rgb(177,91,103);
             } else {
                 double percent=difference*100.0/item.previous;
@@ -1599,7 +1603,7 @@ public class MainActivity extends Activity {
         backup.addView(actionButton("ייצוא תנועות ל־CSV",Color.rgb(26,83,166),()->csvIntent()),params(-1,dp(45),0,dp(8),0,0));
         backup.addView(actionButton("שחזור מגיבוי",Color.rgb(103,122,148),()->restoreIntent()),params(-1,dp(45),0,dp(8),0,0));
         b.addView(backup,params(-1,-2,0,0,0,12));
-        b.addView(infoCard("גרסה","ניהול תקציב 2.3.0",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
+        b.addView(infoCard("גרסה","ניהול תקציב 2.3.1",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
         addText(b,"הנתונים נשמרים מקומית בלבד. האפליקציה אינה דורשת הרשאת אינטרנט.",11,Color.rgb(103,122,148),false,0,10);
     }
 

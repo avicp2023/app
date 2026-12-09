@@ -26,6 +26,22 @@ public class BudgetCycleTest {
         assertEquals(LocalDate.of(2026,4,29),march[1]);
     }
 
+    @Test public void previousCycleUsesTheSameFifteenthDayBoundary() {
+        LocalDate[] current=BudgetCycle.range(LocalDate.of(2026,12,10),15);
+        LocalDate[] previous=BudgetCycle.previousRange(LocalDate.of(2026,12,10),15);
+        assertEquals(LocalDate.of(2026,11,15),current[0]);
+        assertEquals(LocalDate.of(2026,12,14),current[1]);
+        assertEquals(LocalDate.of(2026,10,15),previous[0]);
+        assertEquals(LocalDate.of(2026,11,14),previous[1]);
+        assertEquals(current[0].minusDays(1),previous[1]);
+    }
+
+    @Test public void previousCalendarCycleWhenStartDayIsOne() {
+        LocalDate[] previous=BudgetCycle.previousRange(LocalDate.of(2026,12,10),1);
+        assertEquals(LocalDate.of(2026,11,1),previous[0]);
+        assertEquals(LocalDate.of(2026,11,30),previous[1]);
+    }
+
     @Test public void defaultFirstDayPreservesCalendarMonths() {
         LocalDate[] range=BudgetCycle.range(LocalDate.of(2026,12,10),1);
         assertEquals(LocalDate.of(2026,12,1),range[0]);

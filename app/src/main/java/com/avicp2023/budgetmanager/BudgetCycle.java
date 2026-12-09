@@ -3,7 +3,7 @@ package com.avicp2023.budgetmanager;
 import java.time.LocalDate;
 import java.time.YearMonth;
 
-/** Calculates a user's monthly budget cycle independently of calendar-month statistics. */
+/** Calculates the user's monthly budget cycle for both budgeting and statistics. */
 public final class BudgetCycle {
     private BudgetCycle() { }
 
@@ -24,6 +24,14 @@ public final class BudgetCycle {
     public static LocalDate[] range(LocalDate date,int startDay) {
         LocalDate start=startFor(date,startDay);
         return new LocalDate[]{start,endFor(start,startDay)};
+    }
+
+    /** Returns the complete budget cycle immediately before the cycle containing date. */
+    public static LocalDate[] previousRange(LocalDate date,int startDay) {
+        LocalDate currentStart=startFor(date,startDay);
+        LocalDate previousEnd=currentStart.minusDays(1);
+        LocalDate previousStart=startFor(previousEnd,startDay);
+        return new LocalDate[]{previousStart,endFor(previousStart,startDay)};
     }
 
     private static LocalDate atDay(YearMonth month,int requestedDay) {
