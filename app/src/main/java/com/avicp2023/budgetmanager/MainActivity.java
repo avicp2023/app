@@ -673,7 +673,7 @@ public class MainActivity extends Activity {
             summary.removeAllViews();
             String f=filter.getSelectedItemPosition()==1?"INCOME":
                     filter.getSelectedItemPosition()==2?"EXPENSE":"ALL";
-            LocalDate[] range=transactionSearchRange(period.getSelectedItemPosition());
+            LocalDate[] range=transactionSearchDateRange(period.getSelectedItemPosition());
             String start=range==null?null:range[0].toString();
             String end=range==null?null:range[1].toString();
             List<BudgetDb.TransactionRecord> items=db.transactions(
