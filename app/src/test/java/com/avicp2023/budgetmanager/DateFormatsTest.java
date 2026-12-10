@@ -22,6 +22,17 @@ public class DateFormatsTest {
         assertEquals("2026-12-09",DateFormats.toIso("9/12/26"));
         assertEquals("2026-12-09",DateFormats.toIso("09.12.26"));
     }
+    @Test public void acceptsDateWithoutYearUsingCurrentYear() {
+        assertEquals("2026-12-09",DateFormats.toIso("9/12",2026));
+        assertEquals("2026-12-09",DateFormats.toIso("09.12",2026));
+    }
+    @Test public void acceptsDateWithoutYearUsingSystemCurrentYear() {
+        String expected=java.time.LocalDate.of(java.time.LocalDate.now().getYear(),12,9).toString();
+        assertEquals(expected,DateFormats.toIso("09/12"));
+    }
+    @Test public void rejectsInvalidDateWithoutYear() {
+        assertNull(DateFormats.toIso("31/02",2026));
+    }
     @Test public void normalizesIsoDateSearchWithoutChangingIt() {
         assertEquals("2026-12-09",DateFormats.toIso("2026-12-09"));
     }

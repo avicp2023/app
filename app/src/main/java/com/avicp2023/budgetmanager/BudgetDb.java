@@ -206,7 +206,11 @@ public class BudgetDb extends SQLiteOpenHelper {
         }
     }
 
-    public List<TransactionRecord> transactions(String query, String filter) {
+    public List<TransactionRecord> transactions(String query,String filter) {
+        return transactions(query,filter,null,null);
+    }
+
+    public List<TransactionRecord> transactions(String query,String filter,String start,String end) {
         List<TransactionRecord> out = new ArrayList<>();
         StringBuilder sql = new StringBuilder("SELECT * FROM transactions WHERE 1=1");
         List<String> args = new ArrayList<>();
@@ -229,9 +233,28 @@ public class BudgetDb extends SQLiteOpenHelper {
                 args.add(q);args.add(q);args.add(q);
             }
         }
+        if(start!=null&&!start.trim().isEmpty()){
+            sql.append(" AND date>=?");
+            args.add(start);
+        }
+        if(end!=null&&!end.trim().isEmpty()){
+            sql.append(" AND date<=?");
+            args.add(end);
+        }
         sql.append(" ORDER BY date DESC, _id DESC");
         try (Cursor c = getReadableDatabase().rawQuery(sql.toString(), args.toArray(new String[0]))) {
             while (c.moveToNext()) out.add(readTransaction(c));
+        }
+        return out;
+    }
+
+    public List<TransactionRecord> paymentTransactions(String payment,String type,String start,String end) {
+        List<TransactionRecord> out=new ArrayList<>();
+        String sql="SELECT * FROM transactions WHERE type=? AND " +
+                "COALESCE(NULLIF(TRIM(payment),''),'לא צוין')=? AND date>=? AND date<=? " +
+                "ORDER BY date DESC,_id DESC";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{type,payment,start,end})){
+            while(c.moveToNext())out.add(readTransaction(c));
         }
         return out;
     }

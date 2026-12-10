@@ -10,22 +10,28 @@ public final class DateFormats {
     private DateFormats() { }
 
     public static String toIso(String input) {
+        return toIso(input,LocalDate.now().getYear());
+    }
+
+    /** Parses DD/MM, DD/MM/YY, DD/MM/YYYY and ISO dates. */
+    public static String toIso(String input,int defaultYear) {
         if(input==null) return null;
         String value=input.trim();
         if(value.isEmpty()) return null;
         try {
             return LocalDate.parse(value).toString();
         } catch(Exception ignored) { }
-        // Accept Israeli display date, including one-digit day/month and
-        // common separators. ISO yyyy-MM-dd is handled by LocalDate.parse above.
         String[] parts=value.split("[/.-]",-1);
-        if(parts.length!=3) return null;
+        if(parts.length!=2&&parts.length!=3) return null;
         try {
             int day=Integer.parseInt(parts[0]);
             int month=Integer.parseInt(parts[1]);
-            if(parts[2].length()!=2 && parts[2].length()!=4) return null;
-            int year=Integer.parseInt(parts[2]);
-            if(parts[2].length()==2) year+=2000;
+            int year=defaultYear;
+            if(parts.length==3){
+                if(parts[2].length()!=2&&parts[2].length()!=4)return null;
+                year=Integer.parseInt(parts[2]);
+                if(parts[2].length()==2)year+=2000;
+            }
             return LocalDate.of(year,month,day).toString();
         } catch(Exception ignored) {
             return null;

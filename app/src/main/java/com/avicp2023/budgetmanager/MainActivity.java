@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private String categoryDetailIcon = "📦";
     private String categoryDetailType = "EXPENSE";
     private int categoryDetailPeriod = 1;
+    private String detailPaymentMethod = null;
+    private boolean detailAggregateTypeMode = false;
     private static final int REQ_BACKUP = 7101, REQ_CSV = 7102, REQ_RESTORE = 7103, REQ_CATEGORY_ICON = 7104;
     private String[] pendingCategoryIcon;
     private FrameLayout pendingCategoryIconPreview;
@@ -101,6 +103,8 @@ public class MainActivity extends Activity {
         if (locked) return;
         if (categoryTransactionsOpen) {
             categoryTransactionsOpen = false;
+            detailPaymentMethod=null;
+            detailAggregateTypeMode=false;
             render();
             return;
         }
@@ -363,7 +367,7 @@ public class MainActivity extends Activity {
             label.setGravity(Gravity.CENTER);
             item.addView(icon,new LinearLayout.LayoutParams(dp(23),dp(23)));
             item.addView(label,params(-1,-2,0,3,0,0));
-            item.setOnClickListener(v->{categoryTransactionsOpen=false;currentTab=tab;render();});
+            item.setOnClickListener(v->{categoryTransactionsOpen=false;detailPaymentMethod=null;detailAggregateTypeMode=false;currentTab=tab;render();});
             bottomBar.addView(item,new LinearLayout.LayoutParams(0,-2,1));
         }
         root.addView(bottomBar);
@@ -655,18 +659,70 @@ public class MainActivity extends Activity {
         EditText search=edit("חיפוש לפי תיאור, קטגוריה, תאריך או סכום",InputType.TYPE_CLASS_TEXT);
         b.addView(search,params(-1,dp(48),0,0,0,8));
         Spinner filter=spinner(new String[]{"הכל","הכנסות בלבד","הוצאות בלבד"});
-        b.addView(filter,params(-1,dp(48),0,0,0,12));
-        LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);b.addView(list);
+        b.addView(filter,params(-1,dp(46),0,0,0,7));
+        Spinner period=spinner(new String[]{"כל התקופות","שבועי","חודשי","שנתי"});
+        b.addView(period,params(-1,dp(46),0,0,0,10));
+        LinearLayout summary=new LinearLayout(this);
+        summary.setOrientation(LinearLayout.VERTICAL);
+        b.addView(summary,params(-1,-2,0,0,0,8));
+        LinearLayout list=new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        b.addView(list);
         Runnable refresh=()->{
             list.removeAllViews();
-            String f=filter.getSelectedItemPosition()==1?"INCOME":filter.getSelectedItemPosition()==2?"EXPENSE":"ALL";
-            List<BudgetDb.TransactionRecord> items=db.transactions(search.getText().toString(),f);
+            summary.removeAllViews();
+            String f=filter.getSelectedItemPosition()==1?"INCOME":
+                    filter.getSelectedItemPosition()==2?"EXPENSE":"ALL";
+            LocalDate[] range=transactionSearchRange(period.getSelectedItemPosition());
+            String start=range==null?null:range[0].toString();
+            String end=range==null?null:range[1].toString();
+            List<BudgetDb.TransactionRecord> items=db.transactions(
+                    search.getText().toString(),f,start,end);
+            long incomeTotal=0,expenseTotal=0;
+            for(BudgetDb.TransactionRecord item:items){
+                if("INCOME".equals(item.type))incomeTotal+=item.amount;
+                else expenseTotal+=item.amount;
+            }
+            LinearLayout totals=card();
+            totals.addView(text("נמצאו "+items.size()+" תנועות",13,Color.rgb(20,48,91),true));
+            totals.addView(text("סכום כולל של התוצאות: "+money(incomeTotal+expenseTotal),
+                    19,Color.rgb(37,99,235),true));
+            totals.addView(text("הכנסות: "+money(incomeTotal)+"  ·  הוצאות: "+
+                    money(expenseTotal)+"  ·  מאזן: "+money(incomeTotal-expenseTotal),
+                    11,Color.rgb(103,122,148),false));
+            if(range!=null)totals.addView(text("טווח: "+DateFormats.display(start)+" – "+
+                    DateFormats.display(end),10,Color.rgb(103,122,148),false));
+            summary.addView(totals);
             if(items.isEmpty())list.addView(emptyMessage("לא נמצאו תנועות מתאימות."));
-            for(BudgetDb.TransactionRecord t:items)list.addView(transactionCard(t),params(-1,-2,0,0,0,8));
+            for(BudgetDb.TransactionRecord t:items)
+                list.addView(transactionCard(t),params(-1,-2,0,0,0,8));
         };
-        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){refresh.run();}public void afterTextChanged(android.text.Editable e){}});
-        filter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){refresh.run();}public void onNothingSelected(android.widget.AdapterView<?> p){}});
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+            public void onTextChanged(CharSequence s,int st,int before,int count){refresh.run();}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        android.widget.AdapterView.OnItemSelectedListener refreshListener=
+                new android.widget.AdapterView.OnItemSelectedListener(){
+                    public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){refresh.run();}
+                    public void onNothingSelected(android.widget.AdapterView<?> p){}
+                };
+        filter.setOnItemSelectedListener(refreshListener);
+        period.setOnItemSelectedListener(refreshListener);
         refresh.run();
+    }
+
+    private LocalDate[] transactionSearchDateRange(int period) {
+        LocalDate today=LocalDate.now();
+        if(period==0)return null;
+        if(period==1){
+            LocalDate start=today.with(java.time.temporal.TemporalAdjusters.previousOrSame(
+                    java.time.DayOfWeek.MONDAY));
+            return new LocalDate[]{start,start.plusDays(6)};
+        }
+        if(period==2)return BudgetCycle.range(today,budgetCycleStartDay());
+        LocalDate start=today.withDayOfYear(1);
+        return new LocalDate[]{start,start.withDayOfYear(start.lengthOfYear())};
     }
 
     private View transactionCard(BudgetDb.TransactionRecord t) {
@@ -738,9 +794,15 @@ public class MainActivity extends Activity {
         amount.setTextDirection(View.TEXT_DIRECTION_LTR);
         amount.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
         EditText note=edit("תיאור / הערות (לא חובה)",InputType.TYPE_CLASS_TEXT);
-        EditText date=edit("תאריך DD/MM/YY",InputType.TYPE_CLASS_TEXT);
+        EditText date=edit("תאריך DD/MM/YY או DD/MM (השנה הנוכחית)",InputType.TYPE_CLASS_TEXT);
         date.setText(DateFormats.display(LocalDate.now().toString()));date.setTextDirection(View.TEXT_DIRECTION_LTR);
         Spinner cat=spinner(cats.toArray(new BudgetDb.Category[0]));
+        if(existing==null){
+            String preferredCategory="EXPENSE".equals(type)?"מזון וקניות":"הכנסה נוספת";
+            for(int i=0;i<cats.size();i++){
+                if(preferredCategory.equals(cats.get(i).name)){cat.setSelection(i);break;}
+            }
+        }
         Spinner payment=spinner(paymentOptions);
         if(existing==null) payment.setSelection("EXPENSE".equals(type)?1:0);
         form.addView(fieldLabel("סכום"));form.addView(amount);
@@ -791,7 +853,7 @@ public class MainActivity extends Activity {
             long value=parseMoney(amount.getText().toString());
             String dt=DateFormats.toIso(date.getText().toString().trim());
             if(value<=0){amount.setError("הזן סכום תקין");return false;}
-            if(dt==null){date.setError("הזן תאריך בפורמט DD/MM/YY");return false;}
+            if(dt==null){date.setError("הזן תאריך תקין בפורמט DD/MM או DD/MM/YY");return false;}
             BudgetDb.Category selected=(BudgetDb.Category)cat.getSelectedItem();
             if(selected==null){toast("בחר קטגוריה");return false;}
             String description=note.getText().toString().trim();
@@ -825,7 +887,7 @@ public class MainActivity extends Activity {
     private RecurrenceEndControls addRecurringEndControls(LinearLayout form,EditText anchorDate) {
         RecurrenceEndControls controls=new RecurrenceEndControls();
         controls.mode=spinner(new String[]{"ללא תאריך סיום","בחירת תאריך סיום","משך בחודשים"});
-        controls.endDate=edit("תאריך סיום DD/MM/YY",InputType.TYPE_CLASS_TEXT);
+        controls.endDate=edit("תאריך סיום DD/MM/YY או DD/MM",InputType.TYPE_CLASS_TEXT);
         controls.endDate.setTextDirection(View.TEXT_DIRECTION_LTR);
         controls.months=edit("מספר חודשים (למשל 2)",InputType.TYPE_CLASS_NUMBER);
         controls.months.setTextDirection(View.TEXT_DIRECTION_LTR);
@@ -1027,11 +1089,16 @@ public class MainActivity extends Activity {
 
         long periodIncome=db.sumIncludingRecurringForecast("INCOME",periodStart.toString(),periodEnd.toString());
         long periodExpense=db.sumIncludingRecurringForecast("EXPENSE",periodStart.toString(),periodEnd.toString());
-        addSummaryPair(b,summaryCard("הכנסות",periodIncome,"↗",Color.rgb(35,145,112)),
-                summaryCard("הוצאות",periodExpense,"↘",Color.rgb(190,74,91)),8);
+        View incomeSummary=summaryCard("הכנסות",periodIncome,"↗",Color.rgb(35,145,112));
+        View expenseSummary=summaryCard("הוצאות",periodExpense,"↘",Color.rgb(190,74,91));
+        incomeSummary.setOnClickListener(v->showAggregateDetails("INCOME"));
+        expenseSummary.setOnClickListener(v->showAggregateDetails("EXPENSE"));
+        addSummaryPair(b,incomeSummary,expenseSummary,8);
         long net=periodIncome-periodExpense;
-        b.addView(infoCard("מאזן התקופה הנבחרת · "+periodLabels[statisticsPeriod],money(net),
-                net>=0?Color.rgb(35,145,112):Color.rgb(190,74,91)),params(-1,-2,0,0,0,5));
+        View netSummary=infoCard("מאזן התקופה הנבחרת · "+periodLabels[statisticsPeriod],money(net),
+                net>=0?Color.rgb(35,145,112):Color.rgb(190,74,91));
+        netSummary.setOnClickListener(v->showAggregateDetails("ALL"));
+        b.addView(netSummary,params(-1,-2,0,0,0,5));
         addText(b,"זהו ההפרש בין ההכנסות להוצאות בתקופה שבחרת בלבד. הוא כולל הוראות מחזוריות צפויות, ואינו כולל יתרת פתיחה או תקופות קודמות.",
                 10,Color.rgb(103,122,148),false,0,10);
         long overallBalance=db.balance();
@@ -1041,16 +1108,19 @@ public class MainActivity extends Activity {
 
         List<BudgetDb.CategoryTotal> expenseCategories=db.categoryTotalsIncludingRecurringForecast(
                 periodStart.toString(),periodEnd.toString(),"EXPENSE");
+        List<BudgetDb.CategoryTotal> incomeCategories=db.categoryTotalsIncludingRecurringForecast(
+                periodStart.toString(),periodEnd.toString(),"INCOME");
         addText(b,"חלוקת הוצאות לפי קטגוריה",16,Color.rgb(20,48,91),true,0,6);
         addDonutSection(b,expenseCategories);
 
-        LocalDate actualEnd=periodEnd.isAfter(today)?today:periodEnd;
         addText(b,"הוצאות לפי אמצעי תשלום",15,Color.rgb(20,48,91),true,0,4);
-        addPaymentBreakdown(b,db.paymentTotals(periodStart.toString(),actualEnd.toString(),"EXPENSE"));
+        addPaymentBreakdown(b,db.paymentTotals(periodStart.toString(),periodEnd.toString(),"EXPENSE"));
 
         addText(b,"פירוט הוצאות לפי קטגוריה",16,Color.rgb(20,48,91),true,0,7);
         addBreakdown(b,expenseCategories,"EXPENSE");
-        addText(b,"לחץ על קטגוריה כדי לראות את התנועות והסכומים לפי שבוע, חודש או שנה.",
+        addText(b,"פירוט הכנסות לפי קטגוריה",16,Color.rgb(20,48,91),true,0,7);
+        addBreakdown(b,incomeCategories,"INCOME");
+        addText(b,"לחץ על כל קטגוריה או אמצעי תשלום כדי לראות תנועות ולערוך או למחוק אותן.",
                 10,Color.rgb(103,122,148),false,0,12);
 
         LocalDate[] currentCycle=BudgetCycle.range(today,budgetCycleStartDay());
@@ -1112,6 +1182,9 @@ public class MainActivity extends Activity {
             name.setPadding(dp(9),0,0,0);
             line.addView(name,new LinearLayout.LayoutParams(0,-2,1));
             line.addView(text(money(item.total),13,Color.rgb(20,48,91),true));
+            line.addView(text("›",18,Color.rgb(103,122,148),true),params(20,-2,4,0,0,0));
+            line.setOnClickListener(v->showPaymentDetails(item.method));
+            line.setBackground(rounded(Color.rgb(250,252,255),10));
             container.addView(line);
             int percent=total<=0?0:(int)Math.round(item.total*100.0/total);
             ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -1180,6 +1253,8 @@ public class MainActivity extends Activity {
             categoryValue.setAutoSizeTextTypeUniformWithConfiguration(
                     9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             line.addView(categoryValue);
+            line.setOnClickListener(v->showCategoryDetails(item,"EXPENSE"));
+            line.setBackground(rounded(Color.rgb(250,252,255),10));
             c.addView(line,params(-1,-2,0,6,0,0));
         }
         parent.addView(c,params(-1,-2,0,0,0,12));
@@ -1281,6 +1356,9 @@ public class MainActivity extends Activity {
             change.setMaxLines(2);
             details.addView(change);
             entry.addView(details,params(-1,-2,0,3,0,0));
+            entry.setOnClickListener(v->showCategoryDetailsForPeriod(
+                    new BudgetDb.CategoryTotal(item.categoryId,item.name,item.icon,item.current),type,1));
+            entry.setBackground(rounded(Color.rgb(250,252,255),10));
             container.addView(entry,params(-1,-2,0,4,0,4));
             if(i<items.size()-1)addDivider(container);
         }
@@ -1312,10 +1390,41 @@ public class MainActivity extends Activity {
     }
 
     private void showCategoryDetails(BudgetDb.CategoryTotal category,String type) {
+        showCategoryDetailsForPeriod(category,type,statisticsPeriod);
+    }
+
+    private void showCategoryDetailsForPeriod(BudgetDb.CategoryTotal category,String type,int period) {
+        detailPaymentMethod=null;
+        detailAggregateTypeMode=false;
         categoryDetailId=category.categoryId;
         categoryDetailName=category.name;
         categoryDetailIcon=category.icon==null?"📦":category.icon;
         categoryDetailType=type;
+        categoryDetailPeriod=period;
+        categoryTransactionsOpen=true;
+        render();
+    }
+
+    private void showPaymentDetails(String paymentMethod) {
+        detailPaymentMethod=paymentMethod;
+        detailAggregateTypeMode=false;
+        categoryDetailId=-1;
+        categoryDetailName=paymentMethod;
+        categoryDetailIcon=paymentSymbol(paymentMethod);
+        categoryDetailType="EXPENSE";
+        categoryDetailPeriod=statisticsPeriod;
+        categoryTransactionsOpen=true;
+        render();
+    }
+
+    private void showAggregateDetails(String type) {
+        detailPaymentMethod=null;
+        detailAggregateTypeMode=true;
+        categoryDetailId=-1;
+        categoryDetailType=type;
+        categoryDetailName="INCOME".equals(type)?"כל ההכנסות":
+                "EXPENSE".equals(type)?"כל ההוצאות":"כל התנועות";
+        categoryDetailIcon="📄";
         categoryDetailPeriod=statisticsPeriod;
         categoryTransactionsOpen=true;
         render();
@@ -1328,16 +1437,20 @@ public class MainActivity extends Activity {
         back.setGravity(Gravity.CENTER);
         back.setPadding(dp(12),dp(8),dp(12),dp(8));
         back.setBackground(rounded(Color.rgb(232,241,255),12));
-        back.setOnClickListener(v->{categoryTransactionsOpen=false;render();});
+        back.setOnClickListener(v->{categoryTransactionsOpen=false;detailPaymentMethod=null;detailAggregateTypeMode=false;render();});
         heading.addView(back,params(-2,dp(40),0,0,0,0));
-        heading.addView(categoryIconView(categoryDetailIcon,36,softCategoryColor(categoryDetailId)),
+        int headingColor=(detailPaymentMethod!=null||detailAggregateTypeMode)?
+                Color.rgb(239,245,255):softCategoryColor(categoryDetailId);
+        heading.addView(categoryIconView(categoryDetailIcon,36,headingColor),
                 params(36,36,0,0,0,6));
         TextView title=text(categoryDetailName,19,Color.rgb(18,45,86),true);
         title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         b.addView(heading,params(-1,-2,0,0,0,7));
-        addText(b,"פירוט התנועות בקטגוריה",11,Color.rgb(103,122,148),false,0,10);
+        String detailSubtitle=detailPaymentMethod!=null?"פירוט התנועות לפי אמצעי תשלום":
+                detailAggregateTypeMode?"פירוט כל התנועות בסוג שנבחר":"פירוט התנועות בקטגוריה";
+        addText(b,detailSubtitle,11,Color.rgb(103,122,148),false,0,10);
 
         LinearLayout tabs=row();
         String[] labels={"שבוע","חודש","שנה"};
@@ -1364,21 +1477,53 @@ public class MainActivity extends Activity {
         addText(b,labels[categoryDetailPeriod]+" · "+DateFormats.display(start)+" – "+DateFormats.display(end),
                 12,Color.rgb(45,92,158),true,0,8);
 
-        List<BudgetDb.TransactionRecord> transactions=db.categoryTransactions(
-                categoryDetailId,categoryDetailType,start,end);
-        long actual=0;
-        for(BudgetDb.TransactionRecord transaction:transactions)actual+=transaction.amount;
-        long totalIncludingForecast=0;
-        for(BudgetDb.CategoryTotal item:db.categoryTotalsIncludingRecurringForecast(
-                start,end,categoryDetailType)){
-            if(item.categoryId==categoryDetailId){totalIncludingForecast=item.total;break;}
+        List<BudgetDb.TransactionRecord> transactions;
+        if(detailPaymentMethod!=null){
+            transactions=db.paymentTransactions(detailPaymentMethod,"EXPENSE",start,end);
+        }else if(detailAggregateTypeMode){
+            transactions=db.transactions("",categoryDetailType,start,end);
+        }else{
+            transactions=db.categoryTransactions(categoryDetailId,categoryDetailType,start,end);
+        }
+        long actual=0,actualIncome=0,actualExpense=0;
+        for(BudgetDb.TransactionRecord transaction:transactions){
+            actual+=transaction.amount;
+            if("INCOME".equals(transaction.type))actualIncome+=transaction.amount;
+            else actualExpense+=transaction.amount;
+        }
+        long totalIncludingForecast=actual;
+        if(detailPaymentMethod==null){
+            if(detailAggregateTypeMode){
+                if("ALL".equals(categoryDetailType)){
+                    totalIncludingForecast=db.sumIncludingRecurringForecast("INCOME",start,end)+
+                            db.sumIncludingRecurringForecast("EXPENSE",start,end);
+                }else totalIncludingForecast=db.sumIncludingRecurringForecast(categoryDetailType,start,end);
+            }else{
+                totalIncludingForecast=0;
+                for(BudgetDb.CategoryTotal item:db.categoryTotalsIncludingRecurringForecast(
+                        start,end,categoryDetailType)){
+                    if(item.categoryId==categoryDetailId){totalIncludingForecast=item.total;break;}
+                }
+            }
         }
         long expected=Math.max(0,totalIncludingForecast-actual);
         boolean income="INCOME".equals(categoryDetailType);
+        String totalLabel=detailPaymentMethod!=null?"סה״כ לפי אמצעי תשלום":
+                detailAggregateTypeMode?("ALL".equals(categoryDetailType)?"סיכום כל התנועות":"סה״כ בתקופה"):
+                "סה״כ בקטגוריה";
         LinearLayout summary=card();
-        summary.addView(text("סה״כ בקטגוריה",12,Color.rgb(103,122,148),false));
+        summary.addView(text(totalLabel,12,Color.rgb(103,122,148),false));
         summary.addView(text(money(totalIncludingForecast),25,
                 income?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
+        if(detailAggregateTypeMode&&"ALL".equals(categoryDetailType)){
+            long projectedIncome=db.sumIncludingRecurringForecast("INCOME",start,end);
+            long projectedExpense=db.sumIncludingRecurringForecast("EXPENSE",start,end);
+            summary.addView(text("הכנסות: "+money(projectedIncome)+"  ·  הוצאות: "+
+                    money(projectedExpense),11,Color.rgb(45,92,158),true));
+            long periodNet=projectedIncome-projectedExpense;
+            summary.addView(text("מאזן התקופה: "+money(periodNet),12,
+                    periodNet>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
+        }
         summary.addView(text("נרשם בפועל: "+money(actual),11,Color.rgb(45,92,158),true));
         if(expected>0)summary.addView(text("מתוך הסכום: "+money(expected)+
                 " צפויים מהוראות מחזוריות שטרם נרשמו.",11,Color.rgb(37,99,235),true));
@@ -1388,7 +1533,7 @@ public class MainActivity extends Activity {
         if(transactions.isEmpty()){
             b.addView(emptyMessage(expected>0?
                     "אין תנועות שנרשמו בתקופה זו. הסכום שמוצג למעלה כולל הוראות מחזוריות צפויות.":
-                    "אין תנועות בקטגוריה בתקופה זו."));
+                    "אין תנועות מתאימות בתקופה זו."));
         }else{
             for(BudgetDb.TransactionRecord transaction:transactions){
                 // Same transaction card as the main list: tap to edit or delete the real record.
@@ -1397,9 +1542,11 @@ public class MainActivity extends Activity {
         }
 
         List<BudgetDb.RecurringRule> matchingRules=new ArrayList<>();
-        for(BudgetDb.RecurringRule rule:db.recurringRules()){
-            if(rule.active&&rule.categoryId==categoryDetailId&&categoryDetailType.equals(rule.type))
-                matchingRules.add(rule);
+        if(detailPaymentMethod==null&&!detailAggregateTypeMode){
+            for(BudgetDb.RecurringRule rule:db.recurringRules()){
+                if(rule.active&&rule.categoryId==categoryDetailId&&categoryDetailType.equals(rule.type))
+                    matchingRules.add(rule);
+            }
         }
         if(!matchingRules.isEmpty()){
             LinearLayout forecasts=new LinearLayout(this);
