@@ -1,6 +1,7 @@
 name: Build Screen Time Mini
 on:
   push:
+    branches: ["main"]
     tags: ["v*"]
   workflow_dispatch:
 permissions:
@@ -23,6 +24,7 @@ jobs:
       - name: Install Linux Tk
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y python3-tk
+      - run: python -m py_compile screentime_mini.py
       - run: python -m pip install --upgrade pip pyinstaller
       - name: Build executable
         run: pyinstaller --noconfirm --onefile --windowed --name ScreenTimeMini screentime_mini.py
