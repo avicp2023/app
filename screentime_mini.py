@@ -75,7 +75,7 @@ def setup_startup():
 class App:
     def __init__(self):
         init_db()
-        self.root=tk.Tk(); self.root.title("Screen Time Mini")
+        self.root=tk.Tk(); self.root.title(rtl("מונה זמן מסך"))
         # Keep normal window decorations so the OS taskbar and native minimize work.
         self.root.attributes("-topmost",True)
         self.root.configure(bg="#172554")
