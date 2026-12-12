@@ -25,7 +25,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y python3-tk
       - run: python -m py_compile screentime_mini.py
-      - run: python -m pip install --upgrade pip pyinstaller
+      - run: python -m pip install --upgrade pip pyinstaller python-bidi
       - name: Build executable
         run: pyinstaller --noconfirm --onefile --windowed --name ScreenTimeMini screentime_mini.py
       - uses: actions/upload-artifact@v4
@@ -42,13 +42,16 @@ jobs:
           path: release
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: screen-time-mini-v0.1.0
-          name: Screen Time Mini v0.1.0
+          tag_name: screen-time-mini-v0.1.1
+          name: Screen Time Mini v0.1.1
           target_commitish: main
           body: |
             גרסה ראשונה של Screen Time Mini למחשבי Windows 10/11 ו-Linux Mint (X11).
 
             - חלונית קטנה צפה שניתן לגרור ולמקם על המסך
+            - עברית מוצגת בכיווניות תקינה
+            - מונה זמן בפורמט שעות:דקות:שניות
+            - מזעור רגיל לשורת המשימות
             - לחיצה על המונה פותחת סיכום יומי, שבועי וחודשי
             - הפעלה אוטומטית בכניסה למחשב
             - פעילות לא נספרת לאחר 3 דקות ללא קלט מהמקלדת או העכבר
