@@ -71,5 +71,16 @@ jobs:
             await github.rest.repos.updateRelease({
               owner, repo, release_id: release.id,
               name: "ניהול תקציב v1.0.0",
-              body: "גרסה ראשונה של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.\\n\\n- ממשק בעברית ובכיווניות RTL\\n- ניהול הכנסות והוצאות\\n- קטגוריות עם אייקונים\\n- תקציבים חודשיים ושנתיים\\n- הוראות מחזוריות\\n- גיבוי מלא וייצוא CSV\\n- שמירת נתונים מקומית ללא צורך באינטרנט\\n\\n**Full Changelog**: https://github.com/avicp2023/app/compare/rhythm-sorter-linux-build-5...v1.0.0"
+              target_commitish: "budget-manager",
+              body: `גרסה ראשונה של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
+
+- ממשק בעברית ובכיווניות RTL
+- ניהול הכנסות והוצאות
+- קטגוריות עם אייקונים
+- תקציבים חודשיים ושנתיים
+- הוראות מחזוריות
+- גיבוי מלא וייצוא CSV
+- שמירת נתונים מקומית ללא צורך באינטרנט
+
+**Full Changelog**: https://github.com/avicp2023/app/compare/rhythm-sorter-linux-build-5...v1.0.0`
             });
