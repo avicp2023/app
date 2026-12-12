@@ -1,6 +1,7 @@
 name: Build Screen Time Mini
 on:
   push:
+    branches: ["main"]
     tags: ["screen-time-mini-v*"]
   workflow_dispatch:
 permissions:
@@ -32,7 +33,7 @@ jobs:
           name: ${{ matrix.name }}
           path: dist/ScreenTimeMini*
   release:
-    if: startsWith(github.ref, 'refs/tags/screen-time-mini-v')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/screen-time-mini-v')
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -41,9 +42,9 @@ jobs:
           path: release
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Screen Time Mini ${{ github.ref_name }}
-          target_commitish: ${{ github.sha }}
+          tag_name: screen-time-mini-v0.1.0
+          name: Screen Time Mini v0.1.0
+          target_commitish: main
           body: |
             גרסה ראשונה של Screen Time Mini למחשבי Windows 10/11 ו-Linux Mint (X11).
 
@@ -56,32 +57,3 @@ jobs:
             Linux: יש להתקין xprintidle ולהשתמש בסביבת X11.
           files: release/**/*
           fail_on_unmatched_files: true
-      - name: Restore the existing Budget Manager v1.0.0 release
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const { data: release } = await github.rest.repos.getReleaseByTag({ owner, repo, tag: "v1.0.0" });
-            for (const asset of release.assets) {
-              if (["ScreenTimeMini", "ScreenTimeMini.exe"].includes(asset.name)) {
-                await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: asset.id });
-              }
-            }
-            await github.rest.repos.updateRelease({
-              owner, repo, release_id: release.id,
-              name: "ניהול תקציב v1.0.0",
-              target_commitish: "budget-manager",
-              body: [
-                "גרסה ראשונה של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.",
-                "",
-                "- ממשק בעברית ובכיווניות RTL",
-                "- ניהול הכנסות והוצאות",
-                "- קטגוריות עם אייקונים",
-                "- תקציבים חודשיים ושנתיים",
-                "- הוראות מחזוריות",
-                "- גיבוי מלא וייצוא CSV",
-                "- שמירת נתונים מקומית ללא צורך באינטרנט",
-                "",
-                "**Full Changelog**: https://github.com/avicp2023/app/compare/rhythm-sorter-linux-build-5...v1.0.0"
-              ].join("\n")
-            });
