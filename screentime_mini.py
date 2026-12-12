@@ -73,7 +73,7 @@ class App:
         for w in (self.root,self.label):
             w.bind("<ButtonPress-1>",self.press); w.bind("<ButtonRelease-1>",self.release); w.bind("<B1-Motion>",self.drag)
         self.root.bind("<Escape>",lambda e:self.root.destroy())
-        self.drag_origin=None; self.dragged=False; self.start=time.time(); self.seconds=0
+        self.drag_origin=None; self.dragged=False; self.start=time.time(); now=datetime.now(); self.seconds=totals(now.replace(hour=0,minute=0,second=0,microsecond=0),now+timedelta(seconds=1))
         self.root.after(1000,self.tick)
         setup_startup()
     def press(self,e):
