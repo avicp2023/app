@@ -76,8 +76,11 @@ class App:
         self.label.pack(side="left",fill="both",expand=True)
         self.hide=tk.Button(self.root,text="—",command=self.minimize,bg="#1e40af",fg="white",relief="flat",width=3)
         self.hide.pack(side="right",fill="y")
-        for w in (self.root,self.label):
-            w.bind("<ButtonPress-1>",self.press); w.bind("<ButtonRelease-1>",self.release); w.bind("<B1-Motion>",self.drag)
+        # Bind the counter surface only; binding the toplevel as well causes
+        # child-widget clicks (such as the minimize button) to fire twice.
+        self.label.bind("<ButtonPress-1>",self.press)
+        self.label.bind("<ButtonRelease-1>",self.release)
+        self.label.bind("<B1-Motion>",self.drag)
         self.root.bind("<Escape>",lambda e:self.root.destroy())
         self.drag_origin=None; self.dragged=False; self.start=time.time(); now=datetime.now(); self.seconds=totals(now.replace(hour=0,minute=0,second=0,microsecond=0),now+timedelta(seconds=1))
         self.root.after(1000,self.tick)
