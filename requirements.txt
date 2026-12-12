@@ -1,1 +1,1 @@
-# No third-party Python packages are required by the application.
+python-bidi>=0.4.2
