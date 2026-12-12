@@ -42,9 +42,34 @@ jobs:
           path: release
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
+          tag_name: screen-time-mini-v1.0.0
           name: Screen Time Mini v1.0.0
           target_commitish: ${{ github.sha }}
+          body: |
+            גרסה ראשונה של Screen Time Mini למחשבי Windows 10/11 ו-Linux Mint (X11).
+
+            - חלונית קטנה צפה שניתן לגרור ולמקם על המסך
+            - לחיצה על המונה פותחת סיכום יומי, שבועי וחודשי
+            - הפעלה אוטומטית בכניסה למחשב
+            - פעילות לא נספרת לאחר 3 דקות ללא קלט מהמקלדת או העכבר
+            - נתונים נשמרים מקומית בלבד
+
+            Linux: יש להתקין xprintidle ולהשתמש בסביבת X11.
           files: release/**/*
-          generate_release_notes: true
           fail_on_unmatched_files: true
+      - name: Restore the existing Budget Manager v1.0.0 release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const { data: release } = await github.rest.repos.getReleaseByTag({ owner, repo, tag: "v1.0.0" });
+            for (const asset of release.assets) {
+              if (["ScreenTimeMini", "ScreenTimeMini.exe"].includes(asset.name)) {
+                await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: asset.id });
+              }
+            }
+            await github.rest.repos.updateRelease({
+              owner, repo, release_id: release.id,
+              name: "ניהול תקציב v1.0.0",
+              body: "גרסה ראשונה של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.\\n\\n- ממשק בעברית ובכיווניות RTL\\n- ניהול הכנסות והוצאות\\n- קטגוריות עם אייקונים\\n- תקציבים חודשיים ושנתיים\\n- הוראות מחזוריות\\n- גיבוי מלא וייצוא CSV\\n- שמירת נתונים מקומית ללא צורך באינטרנט\\n\\n**Full Changelog**: https://github.com/avicp2023/app/compare/rhythm-sorter-linux-build-5...v1.0.0"
+            });
