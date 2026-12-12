@@ -42,11 +42,11 @@ jobs:
           path: release
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: screen-time-mini-v0.1.1
-          name: Screen Time Mini v0.1.1
+          tag_name: screen-time-mini-v0.1.2
+          name: Screen Time Mini v0.1.2
           target_commitish: main
           body: |
-            גרסה ראשונה של Screen Time Mini למחשבי Windows 10/11 ו-Linux Mint (X11).
+            גרסה 0.1.2 של Screen Time Mini למחשבי Windows 10/11 ו-Linux Mint (X11).
 
             - חלונית קטנה צפה שניתן לגרור ולמקם על המסך
             - עברית מוצגת בכיווניות תקינה
