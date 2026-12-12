@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 import tkinter as tk
 from tkinter import ttk
+from bidi.algorithm import get_display
 
 APP="ScreenTimeMini"
 IDLE_SECONDS=180
@@ -10,6 +11,10 @@ HOME=Path.home()
 DATA=(Path(os.environ.get("APPDATA", HOME)) / APP) if os.name=="nt" else (HOME/".local"/"share"/APP)
 DATA.mkdir(parents=True, exist_ok=True)
 DB=DATA/"usage.sqlite3"
+
+def rtl(text):
+    """Convert Hebrew logical text to the visual order Tkinter expects."""
+    return get_display(str(text))
 
 def init_db():
     with sqlite3.connect(DB) as c:
@@ -42,8 +47,10 @@ def totals(start,end):
     return int(row[0])
 
 def fmt(sec):
-    h,rem=divmod(sec,3600); m=rem//60
-    return f"{h} שעות {m:02d} דקות" if h else f"{m} דקות"
+    total=max(0,int(sec))
+    hours,rem=divmod(total,3600)
+    minutes,seconds=divmod(rem,60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
 def setup_startup():
     if os.name=="nt":
@@ -69,12 +76,13 @@ class App:
     def __init__(self):
         init_db()
         self.root=tk.Tk(); self.root.title("Screen Time Mini")
-        self.root.overrideredirect(True); self.root.attributes("-topmost",True)
+        # Keep normal window decorations so the OS taskbar and native minimize work.
+        self.root.attributes("-topmost",True)
         self.root.configure(bg="#172554")
-        self.root.geometry("154x42+30+80")
-        self.label=tk.Label(self.root,text="00:00",font=("Arial",13,"bold"),fg="white",bg="#172554",padx=10)
+        self.root.geometry("190x54+30+80")
+        self.label=tk.Label(self.root,text="00:00:00",font=("Arial",13,"bold"),fg="white",bg="#172554",padx=10)
         self.label.pack(side="left",fill="both",expand=True)
-        self.hide=tk.Button(self.root,text="—",command=self.minimize,bg="#1e40af",fg="white",relief="flat",width=3)
+        self.hide=tk.Button(self.root,text="−",command=self.minimize,bg="#1e40af",fg="white",relief="flat",width=3)
         self.hide.pack(side="right",fill="y")
         # Bind the counter surface only; binding the toplevel as well causes
         # child-widget clicks (such as the minimize button) to fire twice.
@@ -101,19 +109,20 @@ class App:
         self.label.config(text=fmt(self.seconds))
         self.root.after(1000,self.tick)
     def minimize(self):
-        self.root.withdraw()
-        win=tk.Toplevel(); win.overrideredirect(True); win.attributes("-topmost",True)
-        b=tk.Button(win,text="⏱",command=lambda:(win.destroy(),self.root.deiconify()),bg="#172554",fg="white",relief="flat")
-        b.pack(); win.geometry(f"+{self.root.winfo_x()}+{self.root.winfo_y()}")
+        # iconify() minimizes the real top-level window into the OS taskbar.
+        self.root.iconify()
     def report(self):
         now=datetime.now(); day=now.replace(hour=0,minute=0,second=0,microsecond=0)
         week=day-timedelta(days=day.weekday()); month=day.replace(day=1)
-        win=tk.Toplevel(self.root); win.title("סיכום זמן שימוש"); win.attributes("-topmost",True); win.geometry("330x230")
+        win=tk.Toplevel(self.root); win.title(rtl("סיכום זמן שימוש")); win.attributes("-topmost",True); win.geometry("350x245")
         box=ttk.Frame(win,padding=16); box.pack(fill="both",expand=True)
-        ttk.Label(box,text="סיכום זמן שימוש במחשב",font=("Arial",14,"bold")).pack(pady=(0,12))
+        ttk.Label(box,text=rtl("סיכום זמן שימוש במחשב"),font=("Arial",14,"bold"),
+                  anchor="e",justify="right").pack(fill="x",pady=(0,12))
         for name,start in [("היום",day),("השבוע",week),("החודש",month)]:
-            ttk.Label(box,text=f"{name}:  {fmt(totals(start,now+timedelta(seconds=1)))}",font=("Arial",12)).pack(anchor="e",pady=5)
-        ttk.Label(box,text="נספרת פעילות; חוסר פעילות מעל 3 דקות אינו נספר.",font=("Arial",9)).pack(side="bottom",pady=8)
+            line=rtl(f"{name}:  {fmt(totals(start,now+timedelta(seconds=1)))}")
+            ttk.Label(box,text=line,font=("Arial",12),anchor="e",justify="right").pack(fill="x",pady=5)
+        note=rtl("נספרת פעילות; חוסר פעילות מעל 3 דקות אינו נספר.")
+        ttk.Label(box,text=note,font=("Arial",9),anchor="e",justify="right").pack(side="bottom",fill="x",pady=8)
     def run(self): self.root.mainloop()
 
 if __name__=="__main__": App().run()
