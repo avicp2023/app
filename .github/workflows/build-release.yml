@@ -1,8 +1,7 @@
 name: Build Screen Time Mini
 on:
   push:
-    branches: ["main"]
-    tags: ["v*"]
+    tags: ["screen-time-mini-v*"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -33,7 +32,7 @@ jobs:
           name: ${{ matrix.name }}
           path: dist/ScreenTimeMini*
   release:
-    if: github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -42,8 +41,8 @@ jobs:
           path: release
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: screen-time-mini-v1.0.0
-          name: Screen Time Mini v1.0.0
+          tag_name: ${{ github.ref_name }}
+          name: Screen Time Mini ${{ github.ref_name }}
           target_commitish: ${{ github.sha }}
           body: |
             גרסה ראשונה של Screen Time Mini למחשבי Windows 10/11 ו-Linux Mint (X11).
