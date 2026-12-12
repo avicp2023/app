@@ -22,4 +22,16 @@ Install Python 3.11+ (with Tcl/Tk), then run:
 py screentime_mini.py
 ```
 
-GitHub Actions builds standalone executables for Windows and Linux when a `v*` tag is pushed. Linux users need `xprintidle` installed for accurate idle detection.
+## Downloaded executables
+The GitHub Release includes a Windows ZIP and a Linux ZIP.
+
+- **Windows:** extract the ZIP and run `ScreenTimeMini.exe`.
+- **Linux Mint (X11):** install the idle detector, extract the ZIP, make the file executable, then launch it:
+  ```bash
+  sudo apt install xprintidle
+  unzip ScreenTimeMini-Linux.zip
+  chmod +x ScreenTimeMini
+  ./ScreenTimeMini
+  ```
+
+The first launch registers automatic startup for the current user. The Linux build is for 64-bit x86 systems and requires an X11 session; Wayland is not supported in this first version.
