@@ -22,16 +22,14 @@ def active_and_idle():
         li=LASTINPUT(); li.cbSize=ctypes.sizeof(li)
         u.GetLastInputInfo(ctypes.byref(li))
         tick=ctypes.windll.kernel32.GetTickCount()
-        idle=max(0, (tick-li.dwTime)/1000)
+        idle=((tick-li.dwTime) & 0xFFFFFFFF)/1000
         return idle < IDLE_SECONDS
     try:
         idle=float(subprocess.check_output(["xprintidle"],stderr=subprocess.DEVNULL,text=True).strip())/1000
         return idle < IDLE_SECONDS
-    except Exception:
-        # Mint/X11 fallback: without xprintidle, count only when a window can be queried.
-        try: subprocess.check_output(["xdotool","getactivewindow"],stderr=subprocess.DEVNULL)
-        except Exception: return False
-        return True
+    except (FileNotFoundError, subprocess.SubprocessError, ValueError):
+        # Fail closed: without xprintidle we cannot reliably distinguish activity from idle.
+        return False
 
 def add_second():
     stamp=datetime.now().replace(microsecond=0).isoformat()
@@ -50,14 +48,22 @@ def fmt(sec):
 def setup_startup():
     if os.name=="nt":
         import winreg
-        key=winreg.OpenKey(winreg.HKEY_CURRENT_USER,r"Software\\Microsoft\\Windows\\CurrentVersion\\Run",0,winreg.KEY_SET_VALUE)
-        winreg.SetValueEx(key,APP,0,winreg.REG_SZ, f'"{sys.executable}" "{Path(__file__).resolve()}"')
+        key=winreg.OpenKey(winreg.HKEY_CURRENT_USER,r"Software\Microsoft\Windows\CurrentVersion\Run",0,winreg.KEY_SET_VALUE)
+        if getattr(sys, "frozen", False):
+            command=f'"{Path(sys.executable).resolve()}"'
+        else:
+            command=f'"{Path(sys.executable).resolve()}" "{Path(__file__).resolve()}"'
+        winreg.SetValueEx(key,APP,0,winreg.REG_SZ,command)
         winreg.CloseKey(key)
     else:
         p=HOME/".config"/"autostart"; p.mkdir(parents=True,exist_ok=True)
-        exe=Path(sys.executable).resolve()
-        script=Path(__file__).resolve()
-        (p/"screentimemini.desktop").write_text(f"[Desktop Entry]\\nType=Application\\nName=Screen Time Mini\\nExec={exe} {script}\\nX-GNOME-Autostart-enabled=true\\n",encoding="utf-8")
+        if getattr(sys, "frozen", False):
+            command=f'"{Path(sys.executable).resolve()}"'
+        else:
+            command=f'"{Path(sys.executable).resolve()}" "{Path(__file__).resolve()}"'
+        desktop=(f"[Desktop Entry]\nType=Application\nName=Screen Time Mini\n"
+                 f"Exec={command}\nX-GNOME-Autostart-enabled=true\n")
+        (p/"screentimemini.desktop").write_text(desktop,encoding="utf-8")
 
 class App:
     def __init__(self):
