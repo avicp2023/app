@@ -32,7 +32,7 @@ jobs:
           name: ${{ matrix.name }}
           path: dist/ScreenTimeMini*
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     steps:
