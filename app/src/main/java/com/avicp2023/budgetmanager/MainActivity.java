@@ -1594,7 +1594,8 @@ public class MainActivity extends Activity {
 
         LinearLayout moneySettings=card();
         moneySettings.addView(text("הגדרות תקציב",16,Color.rgb(18,45,86),true));
-        EditText opening=edit("יתרת פתיחה בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText opening=edit("יתרת פתיחה בשקלים",InputType.TYPE_CLASS_NUMBER|
+                InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED);
         EditText monthly=edit("תקציב חודשי בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText yearly=edit("תקציב שנתי בשקלים",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         String[] cycleDayOptions=new String[31];
@@ -1608,7 +1609,14 @@ public class MainActivity extends Activity {
         savingsName.setText(db.getSetting("savings_goal_name",""));
         savingsTarget.setText(formatInput(settingLong("savings_goal_amount")));
         savingsSaved.setText(formatInput(settingLong("savings_goal_saved")));
-        moneySettings.addView(fieldLabel("יתרת פתיחה"));moneySettings.addView(opening);
+        moneySettings.addView(fieldLabel("יתרת פתיחה"));
+        LinearLayout openingRow=row();
+        openingRow.addView(opening,new LinearLayout.LayoutParams(0,dp(48),1));
+        openingRow.addView(actionButton("±",Color.rgb(31,103,210),()->toggleMoneySign(opening)),
+                params(54,48,8,0,0,0));
+        moneySettings.addView(openingRow,params(-1,-2,0,0,0,0));
+        moneySettings.addView(text("הקלד סכום ולחץ על ± כדי להפוך אותו לחיובי או לשלילי, גם כשהמקלדת אינה כוללת מקש מינוס.",
+                10,Color.rgb(103,122,148),false),params(-1,-2,0,4,0,8));
         moneySettings.addView(fieldLabel("תקציב חודשי"));moneySettings.addView(monthly);
         moneySettings.addView(fieldLabel("תקציב שנתי"));moneySettings.addView(yearly);
         moneySettings.addView(fieldLabel("תחילת מחזור התקציב החודשי"));
@@ -2051,6 +2059,23 @@ public class MainActivity extends Activity {
     }
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private long settingLong(String key){try{return Long.parseLong(db.getSetting(key,"0"));}catch(Exception e){return 0;}}
+    private void toggleMoneySign(EditText field){
+        String value=field.getText().toString().trim().replace('−','-');
+        if(value.isEmpty()){
+            toast("הזן תחילה סכום, ואז לחץ על ± כדי לשנות את הסימן.");
+            field.requestFocus();
+            return;
+        }
+        try{
+            new java.math.BigDecimal(value);
+            String changed=value.startsWith("-")?value.substring(1):"-"+value;
+            field.setText(changed);
+            field.setSelection(changed.length());
+        }catch(Exception ignored){
+            toast("אפשר לשנות סימן רק לאחר הזנת סכום תקין.");
+            field.requestFocus();
+        }
+    }
     private long parseMoney(String value){
         try{String s=value.replace("₪","").replace(",","").replace(" ","").trim();if(s.isEmpty())return 0;java.math.BigDecimal d=new java.math.BigDecimal(s).setScale(2,java.math.RoundingMode.HALF_UP);return d.movePointRight(2).longValueExact();}catch(Exception e){return -1;}
     }
