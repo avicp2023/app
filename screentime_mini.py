@@ -347,8 +347,6 @@ class App:
             foreground=[("selected", "#1e3a8a")],
         )
 
-        maximized = {"value": False, "normal_geometry": window.geometry()}
-
         header = tk.Frame(window, bg="#1e40af", height=32)
         header.pack(fill="x")
         header.pack_propagate(False)
@@ -366,42 +364,9 @@ class App:
         body = tk.Frame(window, bg="#f4f7fb", padx=8, pady=6)
         body.pack(fill="both", expand=True)
 
-        def toggle_maximize():
-            if not maximized["value"]:
-                maximized["normal_geometry"] = window.geometry()
-                try:
-                    window.state("zoomed")
-                except tk.TclError:
-                    window.geometry(
-                        f"{window.winfo_screenwidth()}x{window.winfo_screenheight()}+0+0"
-                    )
-                maximize_button.config(text=rtl("החזר"))
-                maximized["value"] = True
-            else:
-                try:
-                    window.state("normal")
-                except tk.TclError:
-                    pass
-                window.geometry(maximized["normal_geometry"])
-                maximize_button.config(text=rtl("הגדל"))
-                maximized["value"] = False
-
-        maximize_button = tk.Button(
-            header,
-            text=rtl("הגדל"),
-            command=toggle_maximize,
-            font=("Arial", 8, "bold"),
-            fg="#1e40af",
-            bg="#eff6ff",
-            activeforeground="#1e3a8a",
-            activebackground="#dbeafe",
-            relief="flat",
-            bd=0,
-            padx=8,
-            cursor="hand2",
-        )
-        maximize_button.pack(side="left", padx=6, pady=4)
-
+        # Use only the operating-system title-bar maximize/restore control.
+        # The window manager remembers the original compact geometry.
+        
         # Three light summary cards.
         cards = tk.Frame(body, bg="#f4f7fb")
         cards.pack(fill="x", pady=(0, 5))
