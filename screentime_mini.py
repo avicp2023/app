@@ -329,22 +329,44 @@ class App:
         if os.name == "nt":
             window.update_idletasks()
             try:
-                user32 = ctypes.windll.user32
-                hwnd = user32.GetAncestor(window.winfo_id(), 2)  # GA_ROOT
+                from ctypes import wintypes
+
+                user32 = ctypes.WinDLL("user32", use_last_error=True)
+                get_ancestor = user32.GetAncestor
+                get_ancestor.argtypes = [wintypes.HWND, wintypes.UINT]
+                get_ancestor.restype = wintypes.HWND
+                hwnd = get_ancestor(wintypes.HWND(window.winfo_id()), 2)  # GA_ROOT
+                if not hwnd:
+                    raise OSError("Could not obtain the summary window handle")
+
                 GWL_STYLE = -16
                 WS_MAXIMIZEBOX = 0x00010000
                 SWP_NOSIZE = 0x0001
                 SWP_NOMOVE = 0x0002
                 SWP_NOZORDER = 0x0004
                 SWP_FRAMECHANGED = 0x0020
-                style_flags = user32.GetWindowLongW(hwnd, GWL_STYLE)
-                user32.SetWindowLongW(
-                    hwnd, GWL_STYLE, style_flags & ~WS_MAXIMIZEBOX
-                )
-                user32.SetWindowPos(
+
+                get_style = user32.GetWindowLongW
+                get_style.argtypes = [wintypes.HWND, ctypes.c_int]
+                get_style.restype = ctypes.c_long
+                set_style = user32.SetWindowLongW
+                set_style.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+                set_style.restype = ctypes.c_long
+                set_position = user32.SetWindowPos
+                set_position.argtypes = [
+                    wintypes.HWND, wintypes.HWND,
+                    ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                    wintypes.UINT,
+                ]
+                set_position.restype = wintypes.BOOL
+
+                style_flags = get_style(hwnd, GWL_STYLE)
+                set_style(hwnd, GWL_STYLE, style_flags & ~WS_MAXIMIZEBOX)
+                if not set_position(
                     hwnd, None, 0, 0, 0, 0,
                     SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED,
-                )
+                ):
+                    raise ctypes.WinError(ctypes.get_last_error())
             except Exception:
                 # The custom enlarge button below remains available if a
                 # Windows theme or Tk build does not expose the native handle.
