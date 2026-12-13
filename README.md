@@ -1,41 +1,53 @@
 # Screen Time Mini
 
-A tiny, free, local-only screen activity counter for Windows 10/11 and Linux Mint (X11).
+A small, free, local-only screen activity counter for Windows 10/11 and Linux Mint (X11).
 
-## Features
-- Small always-on-top counter that can be dragged around the screen.
-- The counter displays hours, minutes and seconds (HH:MM:SS).
-- Hebrew labels and summaries are displayed in the correct right-to-left order.
-- Click the counter to see today, current week and current month totals.
-- Use the in-window minimize button or the normal window controls to minimize to the OS taskbar.
+## What the two counters mean
+- **Top line:** active computer-use time since the current app launch. It always starts at 00:00:00 after the app is opened again.
+- **Second line:** total active computer-use time for the current calendar day, including earlier launches that day. This value is saved locally and is not reset when the app closes or the computer restarts.
+- When the app stays open through midnight, the daily total switches to the new day. The current-launch counter continues until the app is closed.
+- Time is counted only while there has been keyboard or mouse activity within the last 3 minutes.
+
+## Other features
+- Small always-on-top window that can be dragged.
+- Hebrew labels and summaries are displayed right-to-left.
+- Click either counter row to see today, current week and current month totals.
+- Use the minimize button or normal window controls to minimize to the OS taskbar; counting continues.
 - Registers itself to start at the next user login.
-- Counts active use; pauses after 3 minutes without keyboard/mouse input.
-- Local SQLite database. No account, network, telemetry, ads or cloud storage.
+- Local SQLite database only. No account, network, telemetry, ads or cloud storage.
 
-## Linux Mint
-This first version targets the default Cinnamon X11 session.
-```bash
-sudo apt update
-sudo apt install python3-tk xprintidle
-python3 -m pip install -r requirements.txt
-python3 screentime_mini.py
-```
+## First launch — Linux Mint
+The ready-to-run Linux file is included in the GitHub Release. No Python installation is needed.
 
-## Windows 10/11
-Install Python 3.11+ (with Tcl/Tk), then run:
-```powershell
-py -m pip install -r requirements.txt
-py screentime_mini.py
-```
+1. Download **ScreenTimeMini** from the release page.
+2. Open Terminal and install the idle-detection utility:
+   ```bash
+   sudo apt update
+   sudo apt install xprintidle
+   ```
+3. If the file is in Downloads, run:
+   ```bash
+   cd ~/Downloads
+   chmod +x ScreenTimeMini
+   ./ScreenTimeMini
+   ```
+4. On first launch, the program registers itself for automatic startup at the next login.
 
-## Downloaded executables
-The GitHub Release includes standalone executables (not ZIP files):
-- **Windows:** download and run `ScreenTimeMini.exe`.
-- **Linux Mint (X11):** download `ScreenTimeMini`, then run:
-  ```bash
-  sudo apt install xprintidle
-  chmod +x ~/Downloads/ScreenTimeMini
-  ~/Downloads/ScreenTimeMini
-  ```
+Linux requirements: Linux Mint/Cinnamon running an X11 session (not Wayland). The standalone build is for 64-bit x86 Linux.
 
-The first launch registers automatic startup for the current user. The Linux build is for 64-bit x86 systems and requires an X11 session; Wayland is not supported in this first version.
+## First launch — Windows 10/11
+1. Download **ScreenTimeMini.exe** from the GitHub Release page.
+2. Open the Downloads folder and double-click **ScreenTimeMini.exe**.
+3. On first launch, the program registers itself to start automatically when you sign in. No Python installation is needed.
+
+Run it as your regular Windows user; Administrator permissions are not required.
+
+## Important behavior
+- **Minimize (−):** hides the window to the taskbar and continues counting.
+- **Close (X):** exits the program and stops counting. Open it again to start a new launch counter.
+- The second-line daily total remains saved after closing, reopening, or restarting the computer.
+- Usage data is stored on this computer only.
+
+## Data location
+- Windows: `%APPDATA%/ScreenTimeMini/usage.sqlite3`
+- Linux: `~/.local/share/ScreenTimeMini/usage.sqlite3`
