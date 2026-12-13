@@ -309,22 +309,30 @@ public final class ExcelReportWriter {
          .append("<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
          .append("<c:lang val=\"he-IL\"/><c:chart><c:autoTitleDeleted val=\"1\"/>")
          .append("<c:plotArea><c:layout/><c:pieChart><c:varyColors val=\"1\"/>")
-         .append("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>")
-         .append("<c:cat><c:strRef><c:f>'סיכום'!$A$9:$A$").append(last).append("</c:f><c:strCache><c:ptCount val=\"").append(count).append("\"/>");
-        for(int i=0;i<count;i++)s.append("<c:pt idx=\"").append(i).append("\"><c:v>").append(xml(categoryLabel(categories.get(i))).replace("&amp;","&amp;")).append("</c:v></c:pt>");
-        s.append("</c:strCache></c:strRef></c:cat>")
-         .append("<c:val><c:numRef><c:f>'סיכום'!$B$9:$B$").append(last).append("</c:f><c:numCache><c:formatCode>#,##0.00</c:formatCode><c:ptCount val=\"").append(count).append("\"/>");
-        for(int i=0;i<count;i++)s.append("<c:pt idx=\"").append(i).append("\"><c:v>").append(String.format(Locale.US,"%.2f",categories.get(i).total/100.0)).append("</c:v></c:pt>");
-        s.append("</c:numCache></c:numRef></c:val>");
+         .append("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>");
         for(int i=0;i<count;i++) {
             String color=chartColor(i);
             s.append("<c:dPt><c:idx val=\"").append(i).append("\"/><c:spPr><a:solidFill><a:srgbClr val=\"")
              .append(color).append("\"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val=\"FFFFFFFF\"/></a:solidFill></a:ln></c:spPr></c:dPt>");
         }
-        s.append("<c:dLbls><c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"1\"/><c:showPercent val=\"1\"/><c:showLeaderLines val=\"1\"/></c:dLbls>")
+        s.append("<c:cat><c:strRef><c:f>'סיכום'!$A$9:$A$").append(last)
+         .append("</c:f><c:strCache><c:ptCount val=\"").append(count).append("\"/>");
+        for(int i=0;i<count;i++)
+            s.append("<c:pt idx=\"").append(i).append("\"><c:v>")
+             .append(xml(categoryLabel(categories.get(i)))).append("</c:v></c:pt>");
+        s.append("</c:strCache></c:strRef></c:cat>")
+         .append("<c:val><c:numRef><c:f>'סיכום'!$B$9:$B$").append(last)
+         .append("</c:f><c:numCache><c:formatCode>#,##0.00</c:formatCode><c:ptCount val=\"")
+         .append(count).append("\"/>");
+        for(int i=0;i<count;i++)
+            s.append("<c:pt idx=\"").append(i).append("\"><c:v>")
+             .append(String.format(Locale.US,"%.2f",categories.get(i).total/100.0))
+             .append("</c:v></c:pt>");
+        s.append("</c:numCache></c:numRef></c:val></c:ser>")
+         .append("<c:dLbls><c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"1\"/><c:showPercent val=\"1\"/><c:showLeaderLines val=\"1\"/></c:dLbls>")
          .append("<c:firstSliceAng val=\"270\"/></c:pieChart>")
-         .append("<c:layout/><c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/>")
          .append("</c:plotArea><c:legend><c:legendPos val=\"r\"/><c:layout/><c:overlay val=\"0\"/></c:legend>")
+         .append("<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/>")
          .append("</c:chart></c:chartSpace>");
         return s.toString();
     }
