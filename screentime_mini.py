@@ -20,8 +20,11 @@ DB = DATA / "usage.sqlite3"
 
 
 def rtl(text):
-    """Convert Hebrew logical text to the visual order Tkinter expects."""
-    return get_display(str(text))
+    """Prepare Hebrew text for Tkinter on the current platform."""
+    value = str(text)
+    # Tk on Windows already applies bidirectional layout to logical Hebrew.
+    # Linux Tk builds used by this app need the python-bidi visual ordering.
+    return value if os.name == "nt" else get_display(value)
 
 
 def init_db():
@@ -320,6 +323,33 @@ class App:
         window.resizable(True, True)
         window.configure(bg="#f4f7fb")
 
+        # On Windows, provide one clear custom enlarge/restore control in the
+        # blue header and remove the native maximize box to avoid two controls.
+        # Linux keeps its native window-manager maximize/restore button.
+        if os.name == "nt":
+            window.update_idletasks()
+            try:
+                user32 = ctypes.windll.user32
+                hwnd = user32.GetAncestor(window.winfo_id(), 2)  # GA_ROOT
+                GWL_STYLE = -16
+                WS_MAXIMIZEBOX = 0x00010000
+                SWP_NOSIZE = 0x0001
+                SWP_NOMOVE = 0x0002
+                SWP_NOZORDER = 0x0004
+                SWP_FRAMECHANGED = 0x0020
+                style_flags = user32.GetWindowLongW(hwnd, GWL_STYLE)
+                user32.SetWindowLongW(
+                    hwnd, GWL_STYLE, style_flags & ~WS_MAXIMIZEBOX
+                )
+                user32.SetWindowPos(
+                    hwnd, None, 0, 0, 0, 0,
+                    SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED,
+                )
+            except Exception:
+                # The custom enlarge button below remains available if a
+                # Windows theme or Tk build does not expose the native handle.
+                pass
+
         style = ttk.Style(window)
         try:
             style.theme_use("clam")
@@ -360,6 +390,52 @@ class App:
             anchor="e",
         )
         title_label.pack(side="right", padx=(8, 10), fill="y")
+
+        if os.name == "nt":
+            maximize_state = {
+                "expanded": False,
+                "normal_geometry": None,
+            }
+
+            def toggle_maximize():
+                if not maximize_state["expanded"]:
+                    window.update_idletasks()
+                    maximize_state["normal_geometry"] = window.geometry()
+                    try:
+                        window.state("zoomed")
+                    except tk.TclError:
+                        screen_w = window.winfo_screenwidth()
+                        screen_h = window.winfo_screenheight()
+                        window.geometry(f"{screen_w}x{screen_h}+0+0")
+                    maximize_state["expanded"] = True
+                    maximize_button.config(text=rtl("החזר"))
+                else:
+                    try:
+                        window.state("normal")
+                    except tk.TclError:
+                        pass
+                    window.update_idletasks()
+                    if maximize_state["normal_geometry"]:
+                        window.geometry(maximize_state["normal_geometry"])
+                    window.update_idletasks()
+                    maximize_state["expanded"] = False
+                    maximize_button.config(text=rtl("הגדל"))
+
+            maximize_button = tk.Button(
+                header,
+                text=rtl("הגדל"),
+                command=toggle_maximize,
+                font=("Arial", 8, "bold"),
+                fg="#1e40af",
+                bg="#eff6ff",
+                activeforeground="#1e3a8a",
+                activebackground="#dbeafe",
+                relief="flat",
+                bd=0,
+                padx=8,
+                cursor="hand2",
+            )
+            maximize_button.pack(side="left", padx=6, pady=4)
 
         body = tk.Frame(window, bg="#f4f7fb", padx=8, pady=6)
         body.pack(fill="both", expand=True)
