@@ -12,7 +12,8 @@ A small, free, local-only screen activity counter for Windows 10/11 and Linux Mi
 - Compact window, with the original Hebrew headings shown in the correct reading order.
 - Shows totals for today, the current week and the current month.
 - The daily section lists each recorded usage range as **start time – end time**, followed by the actual counted duration for that range.
-- The report window uses the operating-system title-bar maximize/restore button. There is no duplicate maximize button inside the report.
+- **Windows:** Hebrew uses native Windows bidirectional rendering. The report has one in-window **Enlarge / Restore** control; the duplicate native maximize box is removed.
+- **Linux Mint:** Hebrew retains the Linux bidi rendering and the native title-bar maximize/restore control.
 - The report uses a light blue-and-white design, three summary cards, a scrollable usage table and a 24-hour timeline showing when each usage range occurred.
 - Ranges are separated when there is a gap of more than one minute between recorded active periods. The details list scrolls when there are more ranges than fit.
 
