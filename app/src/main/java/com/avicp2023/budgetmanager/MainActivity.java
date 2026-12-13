@@ -52,7 +52,9 @@ public class MainActivity extends Activity {
     private int categoryDetailPeriod = 1;
     private String detailPaymentMethod = null;
     private boolean detailAggregateTypeMode = false;
-    private static final int REQ_BACKUP = 7101, REQ_CSV = 7102, REQ_RESTORE = 7103, REQ_CATEGORY_ICON = 7104;
+    private static final int REQ_BACKUP = 7101, REQ_CSV = 7102, REQ_RESTORE = 7103, REQ_CATEGORY_ICON = 7104, REQ_EXCEL = 7105;
+    private LocalDate[] pendingExcelRange;
+    private String pendingExcelPeriodLabel = "חודש";
     private String[] pendingCategoryIcon;
     private FrameLayout pendingCategoryIconPreview;
     private final String[] emojiOptions = {"🛒","🧺","🍽️","🍎","🥦","🍞","🥩","☕","🏠","🏢","🛋️","🛏️","🚿","🚰","🧹","💡","🔌","🚗","🚕","🚌","🚆","⛽","🚲","🅿️","✈️","🏨","🧳","🩺","💊","🦷","🏥","👕","👟","🧸","🐶","🐱","🐾","📚","🎓","💼","📱","💻","🌐","📞","🎧","🎮","🎨","🎵","⚽","🏋️","🏊","🎬","🎁","💐","🏦","💳","💸","📈","🛡️","📦","🛠️","🧰","📶"};
@@ -430,19 +432,26 @@ public class MainActivity extends Activity {
         balanceCard.setBackground(balanceGradient);
         balanceCard.addView(text(negativeBalance?"יתרה כוללת · יתרה שלילית":"יתרה כוללת",13,Color.rgb(255,235,238),false));
         balanceCard.addView(text((negativeBalance?"−":"")+money(Math.abs(balance)),30,Color.WHITE,true));
-        balanceCard.addView(text("כולל יתרת פתיחה וכל התנועות שנרשמו",11,Color.rgb(222,235,252),false));
+        balanceCard.addView(text("כולל יתרת פתיחה וכל התנועות שנרשמו · לחיצה לפירוט",11,Color.rgb(222,235,252),false));
+        balanceCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",3));
         b.addView(balanceCard,params(-1,-2,0,0,0,14));
-        addSummaryPair(b,
-                summaryCard("הכנסות במחזור",income,"↗",Color.rgb(53,130,111)),
-                summaryCard("הוצאות במחזור",expense,"↘",Color.rgb(177,91,103)),14);
+        View cycleIncomeCard=summaryCard("הכנסות במחזור",income,"↗",Color.rgb(53,130,111));
+        View cycleExpenseCard=summaryCard("הוצאות במחזור",expense,"↘",Color.rgb(177,91,103));
+        cycleIncomeCard.setOnClickListener(v->showAggregateDetailsForPeriod("INCOME",1));
+        cycleExpenseCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",1));
+        addSummaryPair(b,cycleIncomeCard,cycleExpenseCard,14);
         renderFinanceInsights(b,today,balance,income,expense,mBudget,cycleStart,cycleEnd);
         addText(b,"תקציבים",16,Color.rgb(18,45,86),true,0,8);
         String cycleLabel=DateFormats.display(cycleStart.toString())+" – "+DateFormats.display(cycleEnd.toString());
-        b.addView(budgetCard("תקציב חודשי · "+cycleLabel,mBudget,monthlyBudgetUse),params(-1,-2,0,0,0,4));
+        View monthlyBudgetCard=budgetCard("תקציב חודשי · "+cycleLabel,mBudget,monthlyBudgetUse);
+        monthlyBudgetCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",1));
+        b.addView(monthlyBudgetCard,params(-1,-2,0,0,0,4));
         addText(b,"מחזור התקציב מתאפס בכל יום "+budgetCycleStartDay()+" בחודש. החישוב כולל תנועות שנרשמו והוראות מחזוריות הצפויות במחזור הנוכחי.",10,Color.rgb(103,122,148),false,0,10);
         addText(b,"היתרה הכוללת כוללת את כל התקופות; התקציב החודשי מתייחס למחזור התאריכים שמופיע למעלה.",10,Color.rgb(103,122,148),false,0,2);
         long yearlyExpense=db.sum("EXPENSE",yearStart,today.toString());
-        b.addView(budgetCard("תקציב שנתי",yBudget,yearlyExpense),params(-1,-2,0,0,0,15));
+        View yearlyBudgetCard=budgetCard("תקציב שנתי",yBudget,yearlyExpense);
+        yearlyBudgetCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",2));
+        b.addView(yearlyBudgetCard,params(-1,-2,0,0,0,15));
         addText(b,"תנועות אחרונות",16,Color.rgb(18,45,86),true,0,8);
         List<BudgetDb.TransactionRecord> recent=db.recentTransactions(5);
         if(recent.isEmpty()) b.addView(emptyMessage("עדיין אין תנועות. הוסף הכנסה או הוצאה כדי להתחיל."));
@@ -468,6 +477,7 @@ public class MainActivity extends Activity {
         freeCard.addView(text(money(freeToSpend),27,freeToSpend>0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
         freeCard.addView(text("לאחר התחייבויות מחזוריות שנותרו עד סוף מחזור התקציב"+
                 (monthlyBudget>0?" ובהתחשב בתקציב המחזור.":"."),10,Color.rgb(103,122,148),false));
+        freeCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",1));
         parent.addView(freeCard,params(-1,-2,0,0,0,9));
 
         int elapsedDays=(int)Math.max(1,ChronoUnit.DAYS.between(cycleStart,today)+1);
@@ -491,6 +501,7 @@ public class MainActivity extends Activity {
         forecastCard.addView(text("תקופה: "+DateFormats.display(cycleStart.toString())+" – "+
                 DateFormats.display(cycleEnd.toString())+" · "+remainingDays+" ימים נותרו",
                 10,Color.rgb(103,122,148),false));
+        forecastCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",1));
         parent.addView(forecastCard,params(-1,-2,0,0,0,9));
 
         renderBudgetAlerts(parent,cycleStart,cycleEnd,projectedExpense,monthlyBudget);
@@ -500,13 +511,41 @@ public class MainActivity extends Activity {
     }
 
 
+    private boolean isAlertRead(String key) {
+        return "1".equals(db.getSetting("read_alert_"+key,"0"));
+    }
+
+    private boolean addDismissibleAlert(LinearLayout parent,String key,String message) {
+        if(isAlertRead(key))return false;
+        LinearLayout line=row();
+        TextView label=text("⚠ "+message,12,Color.rgb(165,91,30),true);
+        label.setMaxLines(4);
+        label.setPadding(0,dp(5),dp(8),dp(5));
+        line.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        TextView read=text("נקראה",11,Color.rgb(37,99,235),true);
+        read.setGravity(Gravity.CENTER);
+        read.setPadding(dp(10),dp(7),dp(10),dp(7));
+        read.setBackground(rounded(Color.rgb(232,241,255),10));
+        read.setOnClickListener(v->{
+            db.setSetting("read_alert_"+key,"1");
+            render();
+        });
+        line.addView(read,params(-2,-2,5,0,0,0));
+        line.setPadding(0,dp(3),0,dp(3));
+        parent.addView(line,params(-1,-2,0,0,0,0));
+        return true;
+    }
+
     private void renderBudgetAlerts(LinearLayout parent,LocalDate cycleStart,LocalDate cycleEnd,
                                     long cycleExpense,long monthlyBudget) {
-        List<String> alerts=new ArrayList<>();
+        List<String[]> alerts=new ArrayList<>();
+        String cycleKey=cycleStart.toString();
         if(monthlyBudget>0){
             int pct=FinanceInsights.budgetUsagePercent(cycleExpense,monthlyBudget);
-            if(pct>=100)alerts.add("חריגה מהתקציב הכללי במחזור: "+pct+"% ("+money(cycleExpense-monthlyBudget)+" מעל התקציב).");
-            else if(pct>=80)alerts.add("נוצלו "+pct+"% מהתקציב במחזור הנוכחי. כדאי לעקוב אחרי ההוצאות שנותרו.");
+            if(pct>=100)alerts.add(new String[]{"budget_"+cycleKey+"_overall_over",
+                    "חריגה מהתקציב הכללי במחזור: "+pct+"% ("+money(cycleExpense-monthlyBudget)+" מעל התקציב)."});
+            else if(pct>=80)alerts.add(new String[]{"budget_"+cycleKey+"_overall_80",
+                    "נוצלו "+pct+"% מהתקציב במחזור הנוכחי. כדאי לעקוב אחרי ההוצאות שנותרו."});
         }
         Map<Long,Long> categoryAmounts=new LinkedHashMap<>();
         for(BudgetDb.CategoryTotal item:db.categoryTotalsIncludingRecurringForecast(
@@ -516,19 +555,17 @@ public class MainActivity extends Activity {
             if(category.monthlyBudget<=0)continue;
             long used=categoryAmounts.containsKey(category.id)?categoryAmounts.get(category.id):0;
             int pct=FinanceInsights.budgetUsagePercent(used,category.monthlyBudget);
-            if(pct>=100)alerts.add(categoryIconLabel(category.icon)+" "+category.name+
-                    ": חריגה של "+money(used-category.monthlyBudget)+".");
-            else if(pct>=80)alerts.add(categoryIconLabel(category.icon)+" "+category.name+
-                    ": נוצלו "+pct+"% מהתקציב.");
+            if(pct>=100)alerts.add(new String[]{"budget_"+cycleKey+"_category_"+category.id+"_over",
+                    categoryIconLabel(category.icon)+" "+category.name+": חריגה של "+money(used-category.monthlyBudget)+"."});
+            else if(pct>=80)alerts.add(new String[]{"budget_"+cycleKey+"_category_"+category.id+"_80",
+                    categoryIconLabel(category.icon)+" "+category.name+": נוצלו "+pct+"% מהתקציב."});
         }
-        if(alerts.isEmpty())return;
+        boolean hasUnread=false;
+        for(String[] alert:alerts)if(!isAlertRead(alert[0])){hasUnread=true;break;}
+        if(!hasUnread)return;
         LinearLayout c=card();
         c.addView(text("התראות תקציב",15,Color.rgb(20,48,91),true));
-        for(String alert:alerts){
-            TextView line=text("⚠ "+alert,12,Color.rgb(165,91,30),true);
-            line.setPadding(0,dp(7),0,dp(3));
-            c.addView(line);
-        }
+        for(String[] alert:alerts)addDismissibleAlert(c,alert[0],alert[1]);
         parent.addView(c,params(-1,-2,0,0,0,9));
     }
 
@@ -565,11 +602,16 @@ public class MainActivity extends Activity {
         c.addView(text("הסיכום השבועי שלך",15,Color.rgb(20,48,91),true));
         c.addView(text(DateFormats.display(weekStart.toString())+" – "+DateFormats.display(today.toString()),
                 10,Color.rgb(103,122,148),false));
-        addSummaryPair(c,summaryCard("הכנסות השבוע",income,"↗",Color.rgb(35,145,112)),
-                summaryCard("הוצאות השבוע",expense,"↘",Color.rgb(190,74,91)),5);
+        View weeklyIncomeCard=summaryCard("הכנסות השבוע",income,"↗",Color.rgb(35,145,112));
+        View weeklyExpenseCard=summaryCard("הוצאות השבוע",expense,"↘",Color.rgb(190,74,91));
+        weeklyIncomeCard.setOnClickListener(v->showAggregateDetailsForPeriod("INCOME",0));
+        weeklyExpenseCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",0));
+        addSummaryPair(c,weeklyIncomeCard,weeklyExpenseCard,5);
         long net=income-expense;
-        c.addView(text("מאזן השבוע: "+money(net),12,
-                net>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
+        TextView weeklyNet=text("מאזן השבוע: "+money(net)+" · לחיצה לפירוט",12,
+                net>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true);
+        weeklyNet.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",0));
+        c.addView(weeklyNet);
         if(!categories.isEmpty()){
             BudgetDb.CategoryTotal top=categories.get(0);
             c.addView(text("הקטגוריה המובילה בהוצאות: "+categoryIconLabel(top.icon)+" "+top.name+" · "+money(top.total),
@@ -582,21 +624,24 @@ public class MainActivity extends Activity {
         LocalDate since=today.minusDays(30);
         List<BudgetDb.TransactionRecord> duplicates=db.potentialDuplicateExpenses(since.toString(),3);
         List<BudgetDb.TransactionRecord> unusual=db.unusualExpenses(today.minusDays(90).toString(),3);
-        if(duplicates.isEmpty()&&unusual.isEmpty())return;
+        List<String[]> alerts=new ArrayList<>();
+        for(BudgetDb.TransactionRecord t:duplicates)
+            alerts.add(new String[]{"duplicate_tx_"+t.id,"תנועה חשודה ככפולה: "+t.categoryName+" · "+
+                    money(t.amount)+" · "+DateFormats.display(t.date)});
+        for(BudgetDb.TransactionRecord t:unusual)
+            alerts.add(new String[]{"unusual_tx_"+t.id,"הוצאה גבוהה מהרגיל: "+t.categoryName+" · "+
+                    money(t.amount)+" · "+DateFormats.display(t.date)});
+        boolean hasUnread=false;
+        for(String[] alert:alerts)if(!isAlertRead(alert[0])){hasUnread=true;break;}
+        if(!hasUnread)return;
         LinearLayout c=card();
         c.addView(text("תנועות שכדאי לבדוק",15,Color.rgb(20,48,91),true));
-        for(BudgetDb.TransactionRecord t:duplicates){
-            c.addView(text("תנועה חשודה ככפולה: "+t.categoryName+" · "+money(t.amount)+
-                    " · "+DateFormats.display(t.date),11,Color.rgb(165,91,30),true),params(-1,-2,0,dp(7),0,0));
-        }
-        for(BudgetDb.TransactionRecord t:unusual){
-            c.addView(text("הוצאה גבוהה מהרגיל: "+t.categoryName+" · "+money(t.amount)+
-                    " · "+DateFormats.display(t.date),11,Color.rgb(165,91,30),true),params(-1,-2,0,dp(7),0,0));
-        }
-        c.addView(text("הסימונים הם הצעות לבדיקה בלבד; אין מחיקה או שינוי אוטומטי של תנועות.",
+        for(String[] alert:alerts)addDismissibleAlert(c,alert[0],alert[1]);
+        c.addView(text("לאחר סימון התראה כנקראה, היא לא תוצג שוב. הסימונים הם הצעות לבדיקה בלבד ואינם משנים תנועות.",
                 10,Color.rgb(103,122,148),false),params(-1,-2,0,dp(8),0,0));
         parent.addView(c,params(-1,-2,0,0,0,9));
     }
+
 
     private void addSummaryPair(LinearLayout parent,View first,View second,int bottomMargin) {
         if (screenWidthDp() < 350) {
@@ -1102,9 +1147,10 @@ public class MainActivity extends Activity {
         addText(b,"זהו ההפרש בין ההכנסות להוצאות בתקופה שבחרת בלבד. הוא כולל הוראות מחזוריות צפויות, ואינו כולל יתרת פתיחה או תקופות קודמות.",
                 10,Color.rgb(103,122,148),false,0,10);
         long overallBalance=db.balance();
-        b.addView(infoCard("יתרה כוללת · זהה למסך הראשי",money(overallBalance),
-                overallBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91)),
-                params(-1,-2,0,0,0,12));
+        View overallBalanceCard=infoCard("יתרה כוללת · זהה למסך הראשי · לחיצה לפירוט",money(overallBalance),
+                overallBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91));
+        overallBalanceCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",3));
+        b.addView(overallBalanceCard,params(-1,-2,0,0,0,12));
 
         List<BudgetDb.CategoryTotal> expenseCategories=db.categoryTotalsIncludingRecurringForecast(
                 periodStart.toString(),periodEnd.toString(),"EXPENSE");
@@ -1160,6 +1206,7 @@ public class MainActivity extends Activity {
             LocalDate start=today.withDayOfYear(1);
             return new LocalDate[]{start,start.withDayOfYear(start.lengthOfYear())};
         }
+        if(period==3)return new LocalDate[]{LocalDate.of(1900,1,1),today};
         return BudgetCycle.range(today,budgetCycleStartDay());
     }
 
@@ -1418,6 +1465,10 @@ public class MainActivity extends Activity {
     }
 
     private void showAggregateDetails(String type) {
+        showAggregateDetailsForPeriod(type,statisticsPeriod);
+    }
+
+    private void showAggregateDetailsForPeriod(String type,int period) {
         detailPaymentMethod=null;
         detailAggregateTypeMode=true;
         categoryDetailId=-1;
@@ -1425,7 +1476,7 @@ public class MainActivity extends Activity {
         categoryDetailName="INCOME".equals(type)?"כל ההכנסות":
                 "EXPENSE".equals(type)?"כל ההוצאות":"כל התנועות";
         categoryDetailIcon="📄";
-        categoryDetailPeriod=statisticsPeriod;
+        categoryDetailPeriod=period;
         categoryTransactionsOpen=true;
         render();
     }
@@ -1453,8 +1504,8 @@ public class MainActivity extends Activity {
         addText(b,detailSubtitle,11,Color.rgb(103,122,148),false,0,10);
 
         LinearLayout tabs=row();
-        String[] labels={"שבוע","חודש","שנה"};
-        TextView[] tabViews=new TextView[3];
+        String[] labels={"שבוע","חודש","שנה","הכול"};
+        TextView[] tabViews=new TextView[4];
         for(int i=0;i<labels.length;i++){
             final int index=i;
             TextView tab=text(labels[i],12,Color.rgb(45,92,158),true);
@@ -1755,10 +1806,11 @@ public class MainActivity extends Activity {
         backup.addView(text("גיבוי וייצוא",16,Color.rgb(18,45,86),true));
         backup.addView(text("המידע נשמר במכשיר. מומלץ ליצור גיבוי לפני החלפת מכשיר או התקנה מחדש.",11,Color.rgb(103,122,148),false));
         backup.addView(actionButton("יצירת גיבוי מלא (JSON)",Color.rgb(31,103,210),()->backupIntent()),params(-1,dp(45),0,dp(10),0,0));
+        backup.addView(actionButton("ייצוא דוח Excel צבעוני עם תרשים",Color.rgb(37,99,235),()->showExcelExportDialog()),params(-1,dp(45),0,dp(8),0,0));
         backup.addView(actionButton("ייצוא תנועות ל־CSV",Color.rgb(26,83,166),()->csvIntent()),params(-1,dp(45),0,dp(8),0,0));
         backup.addView(actionButton("שחזור מגיבוי",Color.rgb(103,122,148),()->restoreIntent()),params(-1,dp(45),0,dp(8),0,0));
         b.addView(backup,params(-1,-2,0,0,0,12));
-        b.addView(infoCard("גרסה","ניהול תקציב 2.3.1",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
+        b.addView(infoCard("גרסה","ניהול תקציב 2.4.2",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
         addText(b,"הנתונים נשמרים מקומית בלבד. האפליקציה אינה דורשת הרשאת אינטרנט.",11,Color.rgb(103,122,148),false,0,10);
     }
 
@@ -1992,6 +2044,22 @@ public class MainActivity extends Activity {
     private void csvIntent() {
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");i.putExtra(Intent.EXTRA_TITLE,"nihul-taktziv-transactions-"+LocalDate.now()+".csv");startActivityForResult(i,REQ_CSV);
     }
+    private void showExcelExportDialog() {
+        String[] labels={"שבוע נוכחי","מחזור חודשי","שנה נוכחית"};
+        new AlertDialog.Builder(this).setTitle("בחירת תקופת הדוח")
+                .setItems(labels,(dialog,which)->excelIntent(which)).show();
+    }
+
+    private void excelIntent(int period) {
+        pendingExcelRange=statisticsDateRange(period);
+        pendingExcelPeriodLabel=new String[]{"שבוע","חודש","שנה"}[period];
+        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        i.putExtra(Intent.EXTRA_TITLE,"דוח-ניהול-תקציב-"+pendingExcelPeriodLabel+"-"+LocalDate.now()+".xlsx");
+        startActivityForResult(i,REQ_EXCEL);
+    }
+
     private void restoreIntent() {
         new AlertDialog.Builder(this).setTitle("שחזור גיבוי").setMessage("השחזור יחליף את כל הנתונים הקיימים באפליקציה בנתונים מהקובץ. מומלץ ליצור גיבוי לפני ההמשך.").setNegativeButton("ביטול",null).setPositiveButton("בחירת קובץ",(d,w)->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");startActivityForResult(i,REQ_RESTORE);}).show();
     }
@@ -2011,6 +2079,23 @@ public class MainActivity extends Activity {
             }
             else if(requestCode==REQ_BACKUP){try(OutputStream out=getContentResolver().openOutputStream(uri)){out.write(db.exportJson().getBytes(StandardCharsets.UTF_8));}toast("הגיבוי נוצר בהצלחה");}
             else if(requestCode==REQ_CSV){try(OutputStream out=getContentResolver().openOutputStream(uri)){out.write(db.exportCsv().getBytes(StandardCharsets.UTF_8));}toast("קובץ CSV נשמר");}
+            else if(requestCode==REQ_EXCEL){
+                if(pendingExcelRange==null)throw new IllegalStateException("לא נבחרה תקופת דוח");
+                String start=pendingExcelRange[0].toString(),end=pendingExcelRange[1].toString();
+                long income=db.sumIncludingRecurringForecast("INCOME",start,end);
+                long expense=db.sumIncludingRecurringForecast("EXPENSE",start,end);
+                long actualIncome=db.sum("INCOME",start,end),actualExpense=db.sum("EXPENSE",start,end);
+                List<BudgetDb.CategoryTotal> expenseCategories=db.categoryTotalsIncludingRecurringForecast(start,end,"EXPENSE");
+                List<BudgetDb.CategoryTotal> incomeCategories=db.categoryTotalsIncludingRecurringForecast(start,end,"INCOME");
+                List<BudgetDb.TransactionRecord> transactions=db.transactions("","ALL",start,end);
+                try(OutputStream out=getContentResolver().openOutputStream(uri)){
+                    if(out==null)throw new IllegalStateException("לא ניתן לפתוח את קובץ היעד");
+                    ExcelReportWriter.write(out,pendingExcelPeriodLabel,start,end,income,expense,
+                            actualIncome,actualExpense,expenseCategories,incomeCategories,transactions);
+                }
+                pendingExcelRange=null;
+                toast("דוח Excel נשמר בהצלחה");
+            }
             else if(requestCode==REQ_RESTORE){StringBuilder s=new StringBuilder();try(InputStream in=getContentResolver().openInputStream(uri)){byte[] buf=new byte[4096];int n;while((n=in.read(buf))>0)s.append(new String(buf,0,n,StandardCharsets.UTF_8));}db.importJson(s.toString());db.processRecurring();toast("הגיבוי שוחזר בהצלחה");render();}
         } catch(Exception e){new AlertDialog.Builder(this).setTitle("לא ניתן להשלים את הפעולה").setMessage(e.getMessage()==null?"שגיאה בקריאת הקובץ":e.getMessage()).setPositiveButton("אישור",null).show();}
     }
