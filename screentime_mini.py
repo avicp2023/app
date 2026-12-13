@@ -309,79 +309,240 @@ class App:
         day = day_start(now)
         week = day - timedelta(days=day.weekday())
         month = day.replace(day=1)
+        sessions = daily_sessions(now.date())
 
         window = tk.Toplevel(self.root)
-        # The native title bar expects logical Hebrew order; do not apply bidi here.
+        # Keep logical Hebrew in the native title bar; only content widgets use bidi.
         window.title("סיכום זמן שימוש")
         window.attributes("-topmost", True)
-        # Keep the previous compact footprint. The daily detail list scrolls if needed.
-        window.geometry("350x205")
-        window.resizable(False, False)
+        window.geometry("370x250")
+        window.minsize(350, 225)
+        window.resizable(True, True)
+        window.configure(bg="#f4f7fb")
 
-        box = ttk.Frame(window, padding=9)
-        box.pack(fill="both", expand=True)
-
-        ttk.Label(
-            box,
-            text=rtl("סיכום זמן שימוש במחשב"),
-            font=("Arial", 12, "bold"),
-            anchor="e",
-            justify="right",
-        ).pack(fill="x", pady=(0, 4))
-
-        for name, period_start in [("היום", day), ("השבוע", week), ("החודש", month)]:
-            line = rtl(
-                f"{name}:  {fmt(totals(period_start, now + timedelta(seconds=1)))}"
-            )
-            ttk.Label(
-                box,
-                text=line,
-                font=("Arial", 10),
-                anchor="e",
-                justify="right",
-            ).pack(fill="x", pady=1)
-
-        ttk.Separator(box, orient="horizontal").pack(fill="x", pady=(4, 3))
-        ttk.Label(
-            box,
-            text=rtl("מקטעי השימוש היום (שעת התחלה – שעת סיום | זמן שנספר):"),
-            font=("Arial", 9, "bold"),
-            anchor="e",
-            justify="right",
-        ).pack(fill="x", pady=(0, 3))
-
-        detail_frame = ttk.Frame(box)
-        detail_frame.pack(fill="both", expand=True)
-
-        details = tk.Text(
-            detail_frame,
-            height=4,
-            width=38,
+        style = ttk.Style(window)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure(
+            "Summary.Treeview",
+            background="#ffffff",
+            fieldbackground="#ffffff",
+            foreground="#1e293b",
+            rowheight=20,
             font=("Arial", 9),
-            wrap="none",
-            relief="solid",
-            borderwidth=1,
-            padx=4,
-            pady=2,
+            borderwidth=0,
         )
-        scrollbar = ttk.Scrollbar(
-            detail_frame, orient="vertical", command=details.yview
+        style.configure(
+            "Summary.Treeview.Heading",
+            background="#e8f0fe",
+            foreground="#1e3a8a",
+            font=("Arial", 9, "bold"),
+            relief="flat",
         )
-        details.configure(yscrollcommand=scrollbar.set)
-        details.pack(side="left", fill="both", expand=True)
+        style.map(
+            "Summary.Treeview",
+            background=[("selected", "#dbeafe")],
+            foreground=[("selected", "#1e3a8a")],
+        )
+
+        maximized = {"value": False, "normal_geometry": window.geometry()}
+
+        header = tk.Frame(window, bg="#1e40af", height=32)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+
+        title_label = tk.Label(
+            header,
+            text=rtl("סיכום זמן שימוש"),
+            font=("Arial", 10, "bold"),
+            fg="#ffffff",
+            bg="#1e40af",
+            anchor="e",
+        )
+        title_label.pack(side="right", padx=(8, 10), fill="y")
+
+        body = tk.Frame(window, bg="#f4f7fb", padx=8, pady=6)
+        body.pack(fill="both", expand=True)
+
+        def toggle_maximize():
+            if not maximized["value"]:
+                maximized["normal_geometry"] = window.geometry()
+                try:
+                    window.state("zoomed")
+                except tk.TclError:
+                    window.geometry(
+                        f"{window.winfo_screenwidth()}x{window.winfo_screenheight()}+0+0"
+                    )
+                maximize_button.config(text=rtl("החזר"))
+                maximized["value"] = True
+            else:
+                try:
+                    window.state("normal")
+                except tk.TclError:
+                    pass
+                window.geometry(maximized["normal_geometry"])
+                maximize_button.config(text=rtl("הגדל"))
+                maximized["value"] = False
+
+        maximize_button = tk.Button(
+            header,
+            text=rtl("הגדל"),
+            command=toggle_maximize,
+            font=("Arial", 8, "bold"),
+            fg="#1e40af",
+            bg="#eff6ff",
+            activeforeground="#1e3a8a",
+            activebackground="#dbeafe",
+            relief="flat",
+            bd=0,
+            padx=8,
+            cursor="hand2",
+        )
+        maximize_button.pack(side="left", padx=6, pady=4)
+
+        # Three light summary cards.
+        cards = tk.Frame(body, bg="#f4f7fb")
+        cards.pack(fill="x", pady=(0, 5))
+        summary_values = [
+            ("היום", totals(day, now + timedelta(seconds=1))),
+            ("השבוע", totals(week, now + timedelta(seconds=1))),
+            ("החודש", totals(month, now + timedelta(seconds=1))),
+        ]
+        for label_text, value in summary_values:
+            card = tk.Frame(
+                cards,
+                bg="#ffffff",
+                highlightbackground="#dbe5f1",
+                highlightthickness=1,
+                padx=4,
+                pady=3,
+            )
+            card.pack(side="right", fill="both", expand=True, padx=2)
+            tk.Label(
+                card,
+                text=rtl(label_text),
+                font=("Arial", 8),
+                fg="#64748b",
+                bg="#ffffff",
+            ).pack(fill="x")
+            tk.Label(
+                card,
+                text=fmt(value),
+                font=("Arial", 10, "bold"),
+                fg="#1e3a8a",
+                bg="#ffffff",
+            ).pack(fill="x")
+
+        section_title = tk.Label(
+            body,
+            text=rtl("פירוט מקטעי השימוש היום"),
+            font=("Arial", 9, "bold"),
+            fg="#243b53",
+            bg="#f4f7fb",
+            anchor="e",
+        )
+        section_title.pack(fill="x", pady=(0, 2))
+
+        table_frame = tk.Frame(body, bg="#f4f7fb")
+        table_frame.pack(fill="both", expand=True)
+
+        columns = ("start", "end", "duration")
+        table = ttk.Treeview(
+            table_frame,
+            columns=columns,
+            show="headings",
+            height=2,
+            style="Summary.Treeview",
+        )
+        table.heading("start", text=rtl("שעת התחלה"), anchor="center")
+        table.heading("end", text=rtl("שעת סיום"), anchor="center")
+        table.heading("duration", text=rtl("משך"), anchor="center")
+        table.column("start", width=98, minwidth=75, anchor="center", stretch=True)
+        table.column("end", width=98, minwidth=75, anchor="center", stretch=True)
+        table.column("duration", width=90, minwidth=75, anchor="center", stretch=True)
+
+        scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=table.yview)
+        table.configure(yscrollcommand=scrollbar.set)
+        table.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        sessions = daily_sessions(now.date())
         if sessions:
             for session_start, session_end, counted_seconds in sessions:
-                details.insert(
+                table.insert(
+                    "",
                     "end",
-                    f"{session_start:%H:%M:%S} - {session_end:%H:%M:%S}"
-                    f"   |   {fmt(counted_seconds)}\n",
+                    values=(
+                        session_start.strftime("%H:%M:%S"),
+                        session_end.strftime("%H:%M:%S"),
+                        fmt(counted_seconds),
+                    ),
                 )
         else:
-            details.insert("end", rtl("אין עדיין שימוש שנרשם היום."))
-        details.configure(state="disabled")
+            table.insert("", "end", values=("-", "-", rtl("אין עדיין נתונים")))
+
+        chart_header = tk.Label(
+            body,
+            text=rtl("פיזור השימוש לאורך היממה"),
+            font=("Arial", 8, "bold"),
+            fg="#64748b",
+            bg="#f4f7fb",
+            anchor="e",
+        )
+        chart_header.pack(fill="x", pady=(4, 1))
+
+        chart = tk.Canvas(
+            body,
+            height=34,
+            bg="#ffffff",
+            highlightbackground="#dbe5f1",
+            highlightthickness=1,
+            bd=0,
+        )
+        chart.pack(fill="x")
+
+        def draw_timeline(event=None):
+            chart.delete("all")
+            width = max(chart.winfo_width(), 100)
+            left, right = 10, width - 10
+            track_width = max(1, right - left)
+            center_y = 10
+            chart.create_rectangle(
+                left, center_y - 3, right, center_y + 3,
+                fill="#e2e8f0", outline=""
+            )
+            midnight = day
+            for session_start, session_end, counted_seconds in sessions:
+                start_seconds = max(
+                    0, (session_start - midnight).total_seconds()
+                )
+                end_seconds = min(
+                    86400, (session_end - midnight).total_seconds()
+                )
+                x1 = left + track_width * start_seconds / 86400
+                x2 = left + track_width * end_seconds / 86400
+                if x2 - x1 < 2:
+                    x2 = min(right, x1 + 2)
+                chart.create_rectangle(
+                    x1, center_y - 4, x2, center_y + 4,
+                    fill="#3b82f6", outline=""
+                )
+            chart.create_text(
+                left, 27, text="00:00", anchor="w",
+                fill="#64748b", font=("Arial", 7)
+            )
+            chart.create_text(
+                (left + right) / 2, 27, text="12:00", anchor="center",
+                fill="#64748b", font=("Arial", 7)
+            )
+            chart.create_text(
+                right, 27, text="24:00", anchor="e",
+                fill="#64748b", font=("Arial", 7)
+            )
+
+        chart.bind("<Configure>", draw_timeline)
+        draw_timeline()
 
     def run(self):
         self.root.mainloop()
