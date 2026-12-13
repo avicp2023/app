@@ -81,6 +81,53 @@ def totals(start, end):
     return int(row[0])
 
 
+def daily_sessions(day):
+    """Group recorded seconds into daily usage ranges, split by gaps over one minute."""
+    start = day_start(datetime.combine(day, datetime.min.time()))
+    end = start + timedelta(days=1)
+    with sqlite3.connect(DB) as connection:
+        rows = connection.execute(
+            "SELECT start, seconds FROM activity WHERE start >= ? AND start < ? ORDER BY start",
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+
+    if not rows:
+        return []
+
+    sessions = []
+    session_start = datetime.fromisoformat(rows[0][0])
+    last_stamp = session_start
+    last_seconds = int(rows[0][1])
+    session_seconds = last_seconds
+
+    for raw_stamp, raw_seconds in rows[1:]:
+        stamp = datetime.fromisoformat(raw_stamp)
+        seconds = int(raw_seconds)
+        last_end = last_stamp + timedelta(seconds=last_seconds)
+        gap = (stamp - last_end).total_seconds()
+
+        if gap > 60:
+            sessions.append((
+                session_start,
+                last_end,
+                session_seconds,
+            ))
+            session_start = stamp
+            session_seconds = seconds
+        else:
+            session_seconds += seconds
+
+        last_stamp = stamp
+        last_seconds = seconds
+
+    sessions.append((
+        session_start,
+        last_stamp + timedelta(seconds=last_seconds),
+        session_seconds,
+    ))
+    return sessions
+
+
 def day_start(value):
     return value.replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -264,33 +311,77 @@ class App:
         month = day.replace(day=1)
 
         window = tk.Toplevel(self.root)
-        window.title(rtl("סיכום זמן שימוש"))
+        # The native title bar expects logical Hebrew order; do not apply bidi here.
+        window.title("סיכום זמן שימוש")
         window.attributes("-topmost", True)
-        window.geometry("350x245")
+        # Keep the previous compact footprint. The daily detail list scrolls if needed.
+        window.geometry("350x205")
+        window.resizable(False, False)
 
-        box = ttk.Frame(window, padding=16)
+        box = ttk.Frame(window, padding=9)
         box.pack(fill="both", expand=True)
 
         ttk.Label(
             box,
             text=rtl("סיכום זמן שימוש במחשב"),
-            font=("Arial", 14, "bold"),
+            font=("Arial", 12, "bold"),
             anchor="e",
             justify="right",
-        ).pack(fill="x", pady=(0, 12))
+        ).pack(fill="x", pady=(0, 4))
 
-        for name, start in [("היום", day), ("השבוע", week), ("החודש", month)]:
+        for name, period_start in [("היום", day), ("השבוע", week), ("החודש", month)]:
             line = rtl(
-                f"{name}:  {fmt(totals(start, now + timedelta(seconds=1)))}"
+                f"{name}:  {fmt(totals(period_start, now + timedelta(seconds=1)))}"
             )
             ttk.Label(
-                box, text=line, font=("Arial", 12), anchor="e", justify="right"
-            ).pack(fill="x", pady=5)
+                box,
+                text=line,
+                font=("Arial", 10),
+                anchor="e",
+                justify="right",
+            ).pack(fill="x", pady=1)
 
-        note = rtl("נספרת פעילות; חוסר פעילות מעל 3 דקות אינו נספר.")
+        ttk.Separator(box, orient="horizontal").pack(fill="x", pady=(4, 3))
         ttk.Label(
-            box, text=note, font=("Arial", 9), anchor="e", justify="right"
-        ).pack(side="bottom", fill="x", pady=8)
+            box,
+            text=rtl("מקטעי השימוש היום (שעת התחלה – שעת סיום | זמן שנספר):"),
+            font=("Arial", 9, "bold"),
+            anchor="e",
+            justify="right",
+        ).pack(fill="x", pady=(0, 3))
+
+        detail_frame = ttk.Frame(box)
+        detail_frame.pack(fill="both", expand=True)
+
+        details = tk.Text(
+            detail_frame,
+            height=4,
+            width=38,
+            font=("Arial", 9),
+            wrap="none",
+            relief="solid",
+            borderwidth=1,
+            padx=4,
+            pady=2,
+        )
+        scrollbar = ttk.Scrollbar(
+            detail_frame, orient="vertical", command=details.yview
+        )
+        details.configure(yscrollcommand=scrollbar.set)
+        details.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        sessions = daily_sessions(now.date())
+        if sessions:
+            for session_start, session_end, counted_seconds in sessions:
+                details.insert(
+                    "end",
+                    f"{session_start:%H:%M:%S} - {session_end:%H:%M:%S}"
+                    f"   |   {fmt(counted_seconds)}\n",
+                )
+        else:
+            details.insert("end", "אין עדיין שימוש שנרשם היום.")
+        details.configure(state="disabled")
 
     def run(self):
         self.root.mainloop()
