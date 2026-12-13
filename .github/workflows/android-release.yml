@@ -149,7 +149,7 @@ jobs:
             - לחיצה על סיכומי הכנסות, הוצאות ומאזן פותחת פירוט תנועות מלא לתקופה הנבחרת
             - ברירת המחדל בהוספת הוצאה היא קטגוריית מזון וקניות, ובהוספת הכנסה הכנסה נוספת
             - הזנת תאריך DD/MM ללא שנה משתמשת אוטומטית בשנה הנוכחית
-          files: dist/nihul-taktziv-v2.4.1.apk
+          files: dist/nihul-taktziv-v2.4.2.apk
           make_latest: true
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
