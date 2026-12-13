@@ -24,38 +24,47 @@ jobs:
       - name: Install Linux Tk
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y python3-tk
-      - run: python -m py_compile screentime_mini.py
-      - run: python -m pip install --upgrade pip pyinstaller python-bidi
+      - name: Check Python syntax
+        run: python -m py_compile screentime_mini.py
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip pyinstaller python-bidi
       - name: Build executable
-        run: pyinstaller --noconfirm --onefile --windowed --name ScreenTimeMini screentime_mini.py
+        run: pyinstaller --noconfirm --onefile --windowed --collect-all bidi --name ScreenTimeMini screentime_mini.py
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
           path: dist/ScreenTimeMini*
+
   release:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/screen-time-mini-v')
+    if: startsWith(github.ref, 'refs/tags/screen-time-mini-v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-screen-time-mini]'))
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - id: version
+        name: Read release version
+        run: echo "version=$(cat SCREEN_TIME_VERSION)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           path: release
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: screen-time-mini-v0.1.2
-          name: Screen Time Mini v0.1.2
+          tag_name: screen-time-mini-v${{ steps.version.outputs.version }}
+          name: Screen Time Mini v${{ steps.version.outputs.version }}
           target_commitish: main
           body: |
-            גרסה 0.1.2 של Screen Time Mini למחשבי Windows 10/11 ו-Linux Mint (X11).
+            גרסה ${{ steps.version.outputs.version }} של Screen Time Mini ל-Windows 10/11 ול-Linux Mint (X11).
 
-            - חלונית קטנה צפה שניתן לגרור ולמקם על המסך
+            - המונה הראשי מתחיל מאפס בכל הפעלה מחדש של התוכנה
+            - בשורה השנייה מוצג סך השימוש המצטבר באותו יום, כולל הפעלות קודמות
+            - סך השימוש היומי נשמר מקומית ואינו נמחק בסגירה או בהפעלה מחדש
+            - חלונית צפה שניתן לגרור ולמקם על המסך
             - עברית מוצגת בכיווניות תקינה
-            - מונה זמן בפורמט שעות:דקות:שניות
-            - מזעור רגיל לשורת המשימות
+            - מונה בפורמט שעות:דקות:שניות
+            - מזעור לשורת המשימות
             - לחיצה על המונה פותחת סיכום יומי, שבועי וחודשי
             - הפעלה אוטומטית בכניסה למחשב
-            - פעילות לא נספרת לאחר 3 דקות ללא קלט מהמקלדת או העכבר
-            - נתונים נשמרים מקומית בלבד
+            - חוסר פעילות של יותר מ-3 דקות אינו נספר
 
             Linux: יש להתקין xprintidle ולהשתמש בסביבת X11.
           files: release/**/*
