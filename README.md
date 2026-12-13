@@ -8,10 +8,16 @@ A small, free, local-only screen activity counter for Windows 10/11 and Linux Mi
 - When the app stays open through midnight, the daily total switches to the new day. The current-launch counter continues until the app is closed.
 - Time is counted only while there has been keyboard or mouse activity within the last 3 minutes.
 
+## Summary window
+- Compact window, with the original Hebrew headings shown in the correct reading order.
+- Shows totals for today, the current week and the current month.
+- The daily section lists each recorded usage range as **start time – end time**, followed by the actual counted duration for that range.
+- Ranges are separated when there is a gap of more than one minute between recorded active periods. The details list scrolls when there are more ranges than fit.
+
 ## Other features
 - Small always-on-top window that can be dragged.
 - Hebrew labels and summaries are displayed right-to-left.
-- Click either counter row to see today, current week and current month totals.
+- Click either counter row to open the summary.
 - Use the minimize button or normal window controls to minimize to the OS taskbar; counting continues.
 - Registers itself to start at the next user login.
 - Local SQLite database only. No account, network, telemetry, ads or cloud storage.
