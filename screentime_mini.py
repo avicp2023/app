@@ -380,7 +380,7 @@ class App:
                     f"   |   {fmt(counted_seconds)}\n",
                 )
         else:
-            details.insert("end", "אין עדיין שימוש שנרשם היום.")
+            details.insert("end", rtl("אין עדיין שימוש שנרשם היום."))
         details.configure(state="disabled")
 
     def run(self):
