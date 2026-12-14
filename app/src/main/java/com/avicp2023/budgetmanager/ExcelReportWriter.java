@@ -8,13 +8,8 @@ import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/**
- * Creates a self-contained XLSX report without external libraries.
- * The workbook contains a formatted period summary, a native Excel pie chart,
- * category breakdowns and every recorded transaction in the selected period.
- */
+/** Writes a native XLSX workbook with separate monthly and yearly reports and editable charts. */
 public final class ExcelReportWriter {
-    private static final String BLUE = "122D56";
     private static final String[] CHART_COLORS = {
             "2563EB","35A184","E06B7B","F59E0B","8B5CF6","06A6A6",
             "DB6B24","4776C8","A85572","669933","C18A20","64748B",
@@ -23,54 +18,88 @@ public final class ExcelReportWriter {
 
     private ExcelReportWriter() { }
 
-    public static void write(OutputStream output, String periodLabel, String start, String end,
-                             long incomeForecast, long expenseForecast,
-                             long actualIncome, long actualExpense,
-                             List<BudgetDb.CategoryTotal> expenseCategories,
-                             List<BudgetDb.CategoryTotal> incomeCategories,
-                             List<BudgetDb.TransactionRecord> transactions) throws IOException {
-        ZipOutputStream zip = new ZipOutputStream(output, StandardCharsets.UTF_8);
-        int chartCount = expenseCategories == null ? 0 : expenseCategories.size();
-        add(zip, "[Content_Types].xml", contentTypes(chartCount > 0));
-        add(zip, "_rels/.rels", rootRelationships());
-        add(zip, "xl/workbook.xml", workbook());
-        add(zip, "xl/_rels/workbook.xml.rels", workbookRelationships());
-        add(zip, "xl/styles.xml", styles());
-        add(zip, "xl/worksheets/sheet1.xml",
-                summarySheet(periodLabel, start, end, incomeForecast, expenseForecast,
-                        actualIncome, actualExpense, expenseCategories, incomeCategories, chartCount > 0));
-        add(zip, "xl/worksheets/sheet2.xml",
-                transactionsSheet(periodLabel, start, end, transactions,
-                        actualIncome, actualExpense));
-        if (chartCount > 0) {
-            add(zip, "xl/worksheets/_rels/sheet1.xml.rels", sheetRelationships());
-            add(zip, "xl/drawings/drawing1.xml", drawing());
-            add(zip, "xl/drawings/_rels/drawing1.xml.rels", drawingRelationships());
-            add(zip, "xl/charts/chart1.xml", pieChart(expenseCategories));
+    public static final class ReportData {
+        public final String periodLabel, start, end;
+        public final long incomeForecast, expenseForecast, actualIncome, actualExpense;
+        public final List<BudgetDb.CategoryTotal> expenseCategories, incomeCategories;
+        public final List<BudgetDb.TransactionRecord> transactions;
+
+        public ReportData(String periodLabel, String start, String end,
+                          long incomeForecast, long expenseForecast,
+                          long actualIncome, long actualExpense,
+                          List<BudgetDb.CategoryTotal> expenseCategories,
+                          List<BudgetDb.CategoryTotal> incomeCategories,
+                          List<BudgetDb.TransactionRecord> transactions) {
+            this.periodLabel=periodLabel;
+            this.start=start;
+            this.end=end;
+            this.incomeForecast=incomeForecast;
+            this.expenseForecast=expenseForecast;
+            this.actualIncome=actualIncome;
+            this.actualExpense=actualExpense;
+            this.expenseCategories=expenseCategories;
+            this.incomeCategories=incomeCategories;
+            this.transactions=transactions;
+        }
+    }
+
+    public static void write(OutputStream output, ReportData monthly, ReportData yearly) throws IOException {
+        ZipOutputStream zip=new ZipOutputStream(output, StandardCharsets.UTF_8);
+        add(zip,"[Content_Types].xml",contentTypes(monthly,yearly));
+        add(zip,"_rels/.rels",rootRelationships());
+        add(zip,"xl/workbook.xml",workbook());
+        add(zip,"xl/_rels/workbook.xml.rels",workbookRelationships());
+        add(zip,"xl/styles.xml",styles());
+
+        add(zip,"xl/worksheets/sheet1.xml",summarySheet(monthly,"rId1"));
+        add(zip,"xl/worksheets/sheet2.xml",transactionsSheet(monthly));
+        add(zip,"xl/worksheets/sheet3.xml",summarySheet(yearly,"rId1"));
+        add(zip,"xl/worksheets/sheet4.xml",transactionsSheet(yearly));
+
+        if(hasChart(monthly)) {
+            add(zip,"xl/worksheets/_rels/sheet1.xml.rels",sheetDrawingRelationship("drawing1.xml"));
+            add(zip,"xl/drawings/drawing1.xml",drawing("תרשים הוצאות חודשי"));
+            add(zip,"xl/drawings/_rels/drawing1.xml.rels",drawingChartRelationship("chart1.xml"));
+            add(zip,"xl/charts/chart1.xml",pieChart("חודשי",monthly.expenseCategories));
+        }
+        if(hasChart(yearly)) {
+            add(zip,"xl/worksheets/_rels/sheet3.xml.rels",sheetDrawingRelationship("drawing2.xml"));
+            add(zip,"xl/drawings/drawing2.xml",drawing("תרשים הוצאות שנתי"));
+            add(zip,"xl/drawings/_rels/drawing2.xml.rels",drawingChartRelationship("chart2.xml"));
+            add(zip,"xl/charts/chart2.xml",pieChart("שנתי",yearly.expenseCategories));
         }
         zip.finish();
         zip.flush();
     }
 
-    private static void add(ZipOutputStream zip, String name, String content) throws IOException {
+    private static boolean hasChart(ReportData data) {
+        return data.expenseCategories!=null && !data.expenseCategories.isEmpty();
+    }
+
+    private static void add(ZipOutputStream zip,String name,String content) throws IOException {
         zip.putNextEntry(new ZipEntry(name));
         zip.write(content.getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
     }
 
-    private static String contentTypes(boolean withChart) {
-        StringBuilder s = new StringBuilder();
-        s.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
-         .append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">")
-         .append("<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>")
-         .append("<Default Extension=\"xml\" ContentType=\"application/xml\"/>")
-         .append("<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>")
-         .append("<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>")
-         .append("<Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>")
-         .append("<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>");
-        if (withChart) {
+    private static String contentTypes(ReportData monthly,ReportData yearly) {
+        StringBuilder s=new StringBuilder(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+                "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
+                "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>");
+        for(int i=1;i<=4;i++)
+            s.append("<Override PartName=\"/xl/worksheets/sheet").append(i)
+             .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+        if(hasChart(monthly)) {
             s.append("<Override PartName=\"/xl/drawings/drawing1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>")
              .append("<Override PartName=\"/xl/charts/chart1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
+        }
+        if(hasChart(yearly)) {
+            s.append("<Override PartName=\"/xl/drawings/drawing2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>")
+             .append("<Override PartName=\"/xl/charts/chart2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
         }
         return s.append("</Types>").toString();
     }
@@ -84,11 +113,12 @@ public final class ExcelReportWriter {
 
     private static String workbook() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-                "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" " +
-                "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
+                "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
                 "<bookViews><workbookView activeTab=\"0\"/></bookViews><sheets>" +
-                "<sheet name=\"סיכום\" sheetId=\"1\" r:id=\"rId1\"/>" +
-                "<sheet name=\"תנועות\" sheetId=\"2\" r:id=\"rId2\"/>" +
+                "<sheet name=\"חודשי\" sheetId=\"1\" r:id=\"rId1\"/>" +
+                "<sheet name=\"תנועות חודש\" sheetId=\"2\" r:id=\"rId2\"/>" +
+                "<sheet name=\"שנתי\" sheetId=\"3\" r:id=\"rId3\"/>" +
+                "<sheet name=\"תנועות שנה\" sheetId=\"4\" r:id=\"rId4\"/>" +
                 "</sheets><calcPr calcId=\"191029\"/></workbook>";
     }
 
@@ -97,21 +127,24 @@ public final class ExcelReportWriter {
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                 "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
                 "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/>" +
-                "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
+                "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet3.xml\"/>" +
+                "<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet4.xml\"/>" +
+                "<Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
                 "</Relationships>";
     }
 
-    private static String sheetRelationships() {
+    private static String sheetDrawingRelationship(String drawingName) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/drawing1.xml\"/>" +
+                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/" + drawingName + "\"/>" +
                 "</Relationships>";
     }
 
-    private static String drawingRelationships() {
+    private static String drawingChartRelationship(String chartName) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/chart1.xml\"/>" +
+                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/" +
+                chartName + "\"/>" +
                 "</Relationships>";
     }
 
@@ -140,7 +173,7 @@ public final class ExcelReportWriter {
                 "<border><left style=\"thin\"><color rgb=\"FFD7E4F5\"/></left><right style=\"thin\"><color rgb=\"FFD7E4F5\"/></right><top style=\"thin\"><color rgb=\"FFD7E4F5\"/></top><bottom style=\"thin\"><color rgb=\"FFD7E4F5\"/></bottom><diagonal/></border>" +
                 "</borders>" +
                 "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
-                "<cellXfs count=\"15\">" +
+                "<cellXfs count=\"13\">" +
                 "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" +
                 "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>" +
                 "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"4\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf>" +
@@ -154,25 +187,19 @@ public final class ExcelReportWriter {
                 "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"4\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf>" +
                 "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>" +
                 "<xf numFmtId=\"10\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>" +
-                "<xf numFmtId=\"164\" fontId=\"3\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>" +
-                "<xf numFmtId=\"164\" fontId=\"4\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>" +
                 "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>" +
                 "</styleSheet>";
     }
 
-    private static String summarySheet(String periodLabel, String start, String end,
-                                       long income, long expense, long actualIncome, long actualExpense,
-                                       List<BudgetDb.CategoryTotal> expenseCategories,
-                                       List<BudgetDb.CategoryTotal> incomeCategories,
-                                       boolean withChart) {
-        int expenses = expenseCategories == null ? 0 : expenseCategories.size();
-        int incomes = incomeCategories == null ? 0 : incomeCategories.size();
-        int last = Math.max(10, 9 + Math.max(expenses, incomes));
-        StringBuilder s = new StringBuilder();
+    private static String summarySheet(ReportData data,String drawingId) {
+        int expenseCount=data.expenseCategories==null?0:data.expenseCategories.size();
+        int incomeCount=data.incomeCategories==null?0:data.incomeCategories.size();
+        int rows=Math.max(9,8+Math.max(expenseCount,incomeCount));
+        StringBuilder s=new StringBuilder();
         s.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
          .append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
          .append("<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>")
-         .append("<dimension ref=\"A1:U").append(last).append("\"/>")
+         .append("<dimension ref=\"A1:U").append(rows).append("\"/>")
          .append("<sheetViews><sheetView workbookViewId=\"0\" rightToLeft=\"1\" showGridLines=\"0\"><pane ySplit=\"7\" topLeftCell=\"A8\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>")
          .append("<sheetFormatPr defaultRowHeight=\"22\"/>")
          .append("<cols>")
@@ -188,72 +215,64 @@ public final class ExcelReportWriter {
          .append("</cols><sheetData>");
 
         s.append("<row r=\"1\" ht=\"36\" customHeight=\"1\">")
-         .append(inline("A1","דוח ניהול תקציב",1)).append("</row>")
+         .append(inline("A1","דוח ניהול תקציב – "+data.periodLabel,1)).append("</row>")
          .append("<row r=\"2\" ht=\"28\" customHeight=\"1\">")
-         .append(inline("A2",periodLabel+" · "+displayDate(start)+" – "+displayDate(end),2)).append("</row>");
-
-        s.append("<row r=\"4\" ht=\"26\" customHeight=\"1\">")
-         .append(inline("A4","הכנסות כולל הוראות",3)).append(number("B4",income,4))
-         .append(inline("C4","הוצאות כולל הוראות",3)).append(number("D4",expense,5))
-         .append(inline("E4","מאזן התקופה",3)).append(number("F4",income-expense,6))
-         .append(inline("G4","הכנסות בפועל",3)).append(number("H4",actualIncome,4))
-         .append(inline("I4","הוצאות בפועל",3)).append(number("J4",actualExpense,5))
-         .append("</row>");
-
-        s.append("<row r=\"5\" ht=\"25\" customHeight=\"1\">")
+         .append(inline("A2",displayDate(data.start)+" – "+displayDate(data.end),2)).append("</row>")
+         .append("<row r=\"4\" ht=\"26\" customHeight=\"1\">")
+         .append(inline("A4","הכנסות כולל הוראות",3)).append(number("B4",data.incomeForecast,4))
+         .append(inline("C4","הוצאות כולל הוראות",3)).append(number("D4",data.expenseForecast,5))
+         .append(inline("E4","מאזן התקופה",3)).append(number("F4",data.incomeForecast-data.expenseForecast,6))
+         .append(inline("G4","הכנסות בפועל",3)).append(number("H4",data.actualIncome,4))
+         .append(inline("I4","הוצאות בפועל",3)).append(number("J4",data.actualExpense,5))
+         .append("</row>")
+         .append("<row r=\"5\" ht=\"25\" customHeight=\"1\">")
          .append(inline("A5","כולל תנועות והוראות צפויות",2))
-         .append(inline("C5","הוצאה צפויה: "+money(expense-actualExpense),2))
-         .append(inline("E5","הכנסה צפויה: "+money(income-actualIncome),2))
-         .append(inline("G5","התנועות המפורטות בגיליון השני הן תנועות שנרשמו בפועל.",2))
-         .append("</row>");
-
-        s.append("<row r=\"7\" ht=\"27\" customHeight=\"1\">")
+         .append(inline("C5","הוצאה צפויה: "+money(data.expenseForecast-data.actualExpense),2))
+         .append(inline("E5","הכנסה צפויה: "+money(data.incomeForecast-data.actualIncome),2))
+         .append(inline("G5","פירוט התנועות שנרשמו מופיע בלשונית התנועות המתאימה.",2))
+         .append("</row>")
+         .append("<row r=\"7\" ht=\"27\" customHeight=\"1\">")
          .append(inline("A7","חלוקת הוצאות לפי קטגוריה",7))
          .append(inline("E7","חלוקת הכנסות לפי קטגוריה",7))
-         .append("</row>");
-        s.append("<row r=\"8\" ht=\"25\" customHeight=\"1\">")
+         .append("</row>")
+         .append("<row r=\"8\" ht=\"25\" customHeight=\"1\">")
          .append(inline("A8","קטגוריה",8)).append(inline("B8","סכום",8)).append(inline("C8","חלק יחסי",8))
          .append(inline("E8","קטגוריה",8)).append(inline("F8","סכום",8)).append(inline("G8","חלק יחסי",8))
          .append("</row>");
 
-        for (int i=0;i<Math.max(expenses,incomes);i++) {
-            int row=9+i;
-            int style=(i%2==0)?9:10;
+        for(int i=0;i<Math.max(expenseCount,incomeCount);i++) {
+            int row=9+i,style=(i%2==0)?9:10;
             s.append("<row r=\"").append(row).append("\">");
-            if(i<expenses) {
-                BudgetDb.CategoryTotal item=expenseCategories.get(i);
+            if(i<expenseCount) {
+                BudgetDb.CategoryTotal item=data.expenseCategories.get(i);
                 s.append(inline("A"+row,categoryLabel(item),style))
                  .append(number("B"+row,item.total,11))
-                 .append(decimal("C"+row,expense<=0?0:item.total/(double)expense,12));
+                 .append(decimal("C"+row,data.expenseForecast<=0?0:item.total/(double)data.expenseForecast,12));
             }
-            if(i<incomes) {
-                BudgetDb.CategoryTotal item=incomeCategories.get(i);
+            if(i<incomeCount) {
+                BudgetDb.CategoryTotal item=data.incomeCategories.get(i);
                 s.append(inline("E"+row,categoryLabel(item),style))
                  .append(number("F"+row,item.total,11))
-                 .append(decimal("G"+row,income<=0?0:item.total/(double)income,12));
+                 .append(decimal("G"+row,data.incomeForecast<=0?0:item.total/(double)data.incomeForecast,12));
             }
             s.append("</row>");
         }
-        s.append("</sheetData>")
-         .append("<mergeCells count=\"2\"><mergeCell ref=\"A1:U1\"/><mergeCell ref=\"A2:U2\"/></mergeCells>");
-        if (withChart) s.append("<drawing r:id=\"rId1\"/>");
+        s.append("</sheetData><mergeCells count=\"2\"><mergeCell ref=\"A1:U1\"/><mergeCell ref=\"A2:U2\"/></mergeCells>");
+        if(hasChart(data))s.append("<drawing r:id=\"").append(drawingId).append("\"/>");
         s.append("</worksheet>");
         return s.toString();
     }
 
-    private static String transactionsSheet(String periodLabel, String start, String end,
-                                            List<BudgetDb.TransactionRecord> transactions,
-                                            long actualIncome, long actualExpense) {
-        int count=transactions==null?0:transactions.size();
-        int finalRow=5+count+4;
+    private static String transactionsSheet(ReportData data) {
+        int count=data.transactions==null?0:data.transactions.size();
+        int finalRow=7+count;
         StringBuilder s=new StringBuilder();
         s.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
          .append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">")
          .append("<dimension ref=\"A1:H").append(finalRow).append("\"/>")
          .append("<sheetViews><sheetView workbookViewId=\"0\" rightToLeft=\"1\" showGridLines=\"0\"><pane ySplit=\"4\" topLeftCell=\"A5\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>")
          .append("<sheetFormatPr defaultRowHeight=\"22\"/>")
-         .append("<cols>")
-         .append("<col min=\"1\" max=\"1\" width=\"15\" customWidth=\"1\"/>")
+         .append("<cols><col min=\"1\" max=\"1\" width=\"15\" customWidth=\"1\"/>")
          .append("<col min=\"2\" max=\"2\" width=\"14\" customWidth=\"1\"/>")
          .append("<col min=\"3\" max=\"3\" width=\"24\" customWidth=\"1\"/>")
          .append("<col min=\"4\" max=\"4\" width=\"34\" customWidth=\"1\"/>")
@@ -262,48 +281,50 @@ public final class ExcelReportWriter {
          .append("<col min=\"7\" max=\"7\" width=\"14\" customWidth=\"1\"/>")
          .append("<col min=\"8\" max=\"8\" width=\"20\" customWidth=\"1\"/>")
          .append("</cols><sheetData>")
-         .append("<row r=\"1\" ht=\"36\" customHeight=\"1\">").append(inline("A1","פירוט התנועות",1)).append("</row>")
-         .append("<row r=\"2\" ht=\"27\" customHeight=\"1\">").append(inline("A2",periodLabel+" · "+displayDate(start)+" – "+displayDate(end),2)).append("</row>")
+         .append("<row r=\"1\" ht=\"36\" customHeight=\"1\">")
+         .append(inline("A1","פירוט התנועות – "+data.periodLabel,1)).append("</row>")
+         .append("<row r=\"2\" ht=\"27\" customHeight=\"1\">")
+         .append(inline("A2",displayDate(data.start)+" – "+displayDate(data.end),2)).append("</row>")
          .append("<row r=\"4\" ht=\"26\" customHeight=\"1\">")
-         .append(inline("A4","תאריך",8)).append(inline("B4","סוג",8)).append(inline("C4","קטגוריה",8))
-         .append(inline("D4","תיאור",8)).append(inline("E4","אמצעי תשלום",8)).append(inline("F4","סכום",8))
+         .append(inline("A4","תאריך",8)).append(inline("B4","סוג",8))
+         .append(inline("C4","קטגוריה",8)).append(inline("D4","תיאור",8))
+         .append(inline("E4","אמצעי תשלום",8)).append(inline("F4","סכום",8))
          .append(inline("G4","מספר תנועה",8)).append(inline("H4","מקור",8)).append("</row>");
-        if(transactions!=null) {
-            for(int i=0;i<transactions.size();i++) {
-                BudgetDb.TransactionRecord t=transactions.get(i);
-                int row=5+i, base=(i%2==0)?9:10;
+        if(data.transactions!=null) {
+            for(int i=0;i<data.transactions.size();i++) {
+                BudgetDb.TransactionRecord t=data.transactions.get(i);
+                int row=5+i,style=(i%2==0)?9:10;
                 boolean income="INCOME".equals(t.type);
                 s.append("<row r=\"").append(row).append("\">")
-                 .append(inline("A"+row,displayDate(t.date),base))
-                 .append(inline("B"+row,income?"הכנסה":"הוצאה",base))
-                 .append(inline("C"+row,categoryLabel(t.categoryName,t.categoryIcon),base))
-                 .append(inline("D"+row,t.note==null?"":t.note,base))
-                 .append(inline("E"+row,t.payment==null?"לא צוין":t.payment,base))
-                 .append(number("F"+row,t.amount,income?13:14))
-                 .append(integer("G"+row,t.id,base))
-                 .append(inline("H"+row,t.recurringId>0?"תנועה מחזורית":"תנועה רגילה",base))
+                 .append(inline("A"+row,displayDate(t.date),style))
+                 .append(inline("B"+row,income?"הכנסה":"הוצאה",style))
+                 .append(inline("C"+row,categoryLabel(t.categoryName,t.categoryIcon),style))
+                 .append(inline("D"+row,t.note==null?"":t.note,style))
+                 .append(inline("E"+row,t.payment==null?"לא צוין":t.payment,style))
+                 .append(number("F"+row,t.amount,income?4:5))
+                 .append(integer("G"+row,t.id,style))
+                 .append(inline("H"+row,t.recurringId>0?"תנועה מחזורית":"תנועה רגילה",style))
                  .append("</row>");
             }
         }
-        int totalRow=5+count+1;
-        s.append("<row r=\"").append(totalRow).append("\" ht=\"26\" customHeight=\"1\">")
-         .append(inline("A"+totalRow,"סיכום תנועות שנרשמו",7))
-         .append(inline("C"+totalRow,"הכנסות בפועל",3)).append(number("D"+totalRow,actualIncome,4))
-         .append(inline("E"+totalRow,"הוצאות בפועל",3)).append(number("F"+totalRow,actualExpense,5))
-         .append("</row>");
-        int netRow=totalRow+1;
-        s.append("<row r=\"").append(netRow).append("\">")
-         .append(inline("A"+netRow,"מאזן בפועל",7))
-         .append(number("B"+netRow,actualIncome-actualExpense,6)).append("</row>")
-         .append("</sheetData>");
+        int totalRow=5+count;
+        s.append("<row r=\"").append(totalRow+1).append("\" ht=\"26\" customHeight=\"1\">")
+         .append(inline("A"+(totalRow+1),"סיכום תנועות שנרשמו",7))
+         .append(inline("C"+(totalRow+1),"הכנסות בפועל",3))
+         .append(number("D"+(totalRow+1),data.actualIncome,4))
+         .append(inline("E"+(totalRow+1),"הוצאות בפועל",3))
+         .append(number("F"+(totalRow+1),data.actualExpense,5)).append("</row>")
+         .append("<row r=\"").append(totalRow+2).append("\">")
+         .append(inline("A"+(totalRow+2),"מאזן בפועל",7))
+         .append(number("B"+(totalRow+2),data.actualIncome-data.actualExpense,6))
+         .append("</row></sheetData>");
         if(count>0)s.append("<autoFilter ref=\"A4:H").append(4+count).append("\"/>");
         s.append("</worksheet>");
         return s.toString();
     }
 
-    private static String pieChart(List<BudgetDb.CategoryTotal> categories) {
-        int count=categories==null?0:categories.size();
-        int last=8+count;
+    private static String pieChart(String sheetName,List<BudgetDb.CategoryTotal> categories) {
+        int count=categories.size(),last=8+count;
         StringBuilder s=new StringBuilder();
         s.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
          .append("<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
@@ -311,17 +332,19 @@ public final class ExcelReportWriter {
          .append("<c:plotArea><c:layout/><c:pieChart><c:varyColors val=\"1\"/>")
          .append("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>");
         for(int i=0;i<count;i++) {
-            String color=chartColor(i);
             s.append("<c:dPt><c:idx val=\"").append(i).append("\"/><c:spPr><a:solidFill><a:srgbClr val=\"")
-             .append(color).append("\"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val=\"FFFFFFFF\"/></a:solidFill></a:ln></c:spPr></c:dPt>");
+             .append(chartColor(i)).append("\"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val=\"FFFFFFFF\"/>")
+             .append("</a:solidFill></a:ln></c:spPr></c:dPt>");
         }
-        s.append("<c:cat><c:strRef><c:f>'סיכום'!$A$9:$A$").append(last)
+        // CT_PieSer order is dPt*, dLbls?, cat, val. Keeping this order prevents Excel repair.
+        s.append("<c:dLbls><c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"1\"/><c:showPercent val=\"1\"/><c:showLeaderLines val=\"1\"/></c:dLbls>")
+         .append("<c:cat><c:strRef><c:f>'").append(sheetName).append("'!$A$9:$A$").append(last)
          .append("</c:f><c:strCache><c:ptCount val=\"").append(count).append("\"/>");
         for(int i=0;i<count;i++)
-            s.append("<c:pt idx=\"").append(i).append("\"><c:v>")
-             .append(xml(categoryLabel(categories.get(i)))).append("</c:v></c:pt>");
+            s.append("<c:pt idx=\"").append(i).append("\"><c:v>").append(xml(categoryLabel(categories.get(i))))
+             .append("</c:v></c:pt>");
         s.append("</c:strCache></c:strRef></c:cat>")
-         .append("<c:val><c:numRef><c:f>'סיכום'!$B$9:$B$").append(last)
+         .append("<c:val><c:numRef><c:f>'").append(sheetName).append("'!$B$9:$B$").append(last)
          .append("</c:f><c:numCache><c:formatCode>#,##0.00</c:formatCode><c:ptCount val=\"")
          .append(count).append("\"/>");
         for(int i=0;i<count;i++)
@@ -329,41 +352,40 @@ public final class ExcelReportWriter {
              .append(String.format(Locale.US,"%.2f",categories.get(i).total/100.0))
              .append("</c:v></c:pt>");
         s.append("</c:numCache></c:numRef></c:val></c:ser>")
-         .append("<c:dLbls><c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"1\"/><c:showPercent val=\"1\"/><c:showLeaderLines val=\"1\"/></c:dLbls>")
-         .append("<c:firstSliceAng val=\"270\"/></c:pieChart>")
-         .append("</c:plotArea><c:legend><c:legendPos val=\"r\"/><c:layout/><c:overlay val=\"0\"/></c:legend>")
+         .append("<c:firstSliceAng val=\"270\"/></c:pieChart></c:plotArea>")
+         .append("<c:legend><c:legendPos val=\"r\"/><c:layout/><c:overlay val=\"0\"/></c:legend>")
          .append("<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/>")
          .append("</c:chart></c:chartSpace>");
         return s.toString();
     }
 
-    private static String drawing() {
+    private static String drawing(String name) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
-                "<xdr:twoCellAnchor><xdr:from><xdr:col>10</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>6</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>" +
-                "<xdr:to><xdr:col>20</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>24</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>" +
-                "<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"2\" name=\"תרשים עוגה - חלוקת הוצאות\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>" +
+                "<xdr:twoCellAnchor><xdr:from><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>6</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>" +
+                "<xdr:to><xdr:col>20</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>25</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>" +
+                "<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"1\" name=\"" + xml(name) + "\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>" +
                 "<xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm>" +
                 "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart r:id=\"rId1\"/></a:graphicData></a:graphic>" +
                 "</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>";
     }
 
-    private static String inline(String ref, String value, int style) {
+    private static String inline(String ref,String value,int style) {
         return "<c r=\"" + ref + "\" s=\"" + style + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" +
                 xml(value) + "</t></is></c>";
     }
 
-    private static String number(String ref, long cents, int style) {
+    private static String number(String ref,long cents,int style) {
         return "<c r=\"" + ref + "\" s=\"" + style + "\"><v>" +
                 String.format(Locale.US,"%.2f",cents/100.0) + "</v></c>";
     }
 
-    private static String decimal(String ref, double value, int style) {
+    private static String decimal(String ref,double value,int style) {
         return "<c r=\"" + ref + "\" s=\"" + style + "\"><v>" +
                 String.format(Locale.US,"%.4f",value) + "</v></c>";
     }
 
-    private static String integer(String ref, long value, int style) {
+    private static String integer(String ref,long value,int style) {
         return "<c r=\"" + ref + "\" s=\"" + style + "\"><v>" + value + "</v></c>";
     }
 
@@ -387,14 +409,13 @@ public final class ExcelReportWriter {
         return String.format(Locale.US,"%02X%02X%02X",r,g,b);
     }
 
-
     private static String money(long cents) {
         return String.format(Locale.US,"%,.2f ₪",cents/100.0);
     }
 
     private static String displayDate(String iso) {
         try { return DateFormats.display(iso); }
-        catch (Exception ignored) { return iso==null?"":iso; }
+        catch(Exception ignored) { return iso==null?"":iso; }
     }
 
     private static String categoryLabel(BudgetDb.CategoryTotal item) {
