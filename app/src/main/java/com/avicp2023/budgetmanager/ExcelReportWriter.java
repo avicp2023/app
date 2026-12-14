@@ -60,13 +60,13 @@ public final class ExcelReportWriter {
             add(zip,"xl/worksheets/_rels/sheet1.xml.rels",sheetDrawingRelationship("drawing1.xml"));
             add(zip,"xl/drawings/drawing1.xml",drawing("תרשים הוצאות חודשי"));
             add(zip,"xl/drawings/_rels/drawing1.xml.rels",drawingChartRelationship("chart1.xml"));
-            add(zip,"xl/charts/chart1.xml",pieChart("חודשי",monthly.expenseCategories));
+            add(zip,"xl/drawings/charts/chart1.xml",pieChart("חודשי",monthly.expenseCategories));
         }
         if(hasChart(yearly)) {
             add(zip,"xl/worksheets/_rels/sheet3.xml.rels",sheetDrawingRelationship("drawing2.xml"));
             add(zip,"xl/drawings/drawing2.xml",drawing("תרשים הוצאות שנתי"));
             add(zip,"xl/drawings/_rels/drawing2.xml.rels",drawingChartRelationship("chart2.xml"));
-            add(zip,"xl/charts/chart2.xml",pieChart("שנתי",yearly.expenseCategories));
+            add(zip,"xl/drawings/charts/chart2.xml",pieChart("שנתי",yearly.expenseCategories));
         }
         zip.finish();
         zip.flush();
@@ -95,11 +95,11 @@ public final class ExcelReportWriter {
              .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
         if(hasChart(monthly)) {
             s.append("<Override PartName=\"/xl/drawings/drawing1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>")
-             .append("<Override PartName=\"/xl/charts/chart1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
+             .append("<Override PartName=\"/xl/drawings/charts/chart1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
         }
         if(hasChart(yearly)) {
             s.append("<Override PartName=\"/xl/drawings/drawing2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>")
-             .append("<Override PartName=\"/xl/charts/chart2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
+             .append("<Override PartName=\"/xl/drawings/charts/chart2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
         }
         return s.append("</Types>").toString();
     }
@@ -136,14 +136,14 @@ public final class ExcelReportWriter {
     private static String sheetDrawingRelationship(String drawingName) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/" + drawingName + "\"/>" +
+                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"/xl/drawings/" + drawingName + "\"/>" +
                 "</Relationships>";
     }
 
     private static String drawingChartRelationship(String chartName) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/" +
+                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"/xl/drawings/charts/" +
                 chartName + "\"/>" +
                 "</Relationships>";
     }
@@ -327,22 +327,19 @@ public final class ExcelReportWriter {
         int count=categories.size(),last=8+count;
         StringBuilder s=new StringBuilder();
         s.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
-         .append("<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
-         .append("<c:lang val=\"he-IL\"/><c:chart><c:autoTitleDeleted val=\"1\"/>")
-         .append("<c:plotArea><c:layout/><c:pieChart><c:varyColors val=\"1\"/>")
-         .append("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>");
-        for(int i=0;i<count;i++) {
-            s.append("<c:dPt><c:idx val=\"").append(i).append("\"/><c:spPr><a:solidFill><a:srgbClr val=\"")
-             .append(chartColor(i)).append("\"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val=\"FFFFFFFF\"/>")
-             .append("</a:solidFill></a:ln></c:spPr></c:dPt>");
-        }
-        // CT_PieSer order is dPt*, dLbls?, cat, val. Keeping this order prevents Excel repair.
-        s.append("<c:dLbls><c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"1\"/><c:showPercent val=\"1\"/><c:showLeaderLines val=\"1\"/></c:dLbls>")
+         .append("<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">")
+         .append("<c:lang val=\"he-IL\"/><c:roundedCorners val=\"0\"/>")
+         .append("<c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>")
+         .append(xml("חלוקת הוצאות – "+sheetName))
+         .append("</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title>")
+         .append("<c:plotArea><c:pieChart><c:varyColors val=\"1\"/>")
+         .append("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>")
+         .append("<c:tx><c:v>סכום הוצאות</c:v></c:tx>")
          .append("<c:cat><c:strRef><c:f>'").append(sheetName).append("'!$A$9:$A$").append(last)
          .append("</c:f><c:strCache><c:ptCount val=\"").append(count).append("\"/>");
         for(int i=0;i<count;i++)
-            s.append("<c:pt idx=\"").append(i).append("\"><c:v>").append(xml(categoryLabel(categories.get(i))))
-             .append("</c:v></c:pt>");
+            s.append("<c:pt idx=\"").append(i).append("\"><c:v>")
+             .append(xml(categoryLabel(categories.get(i)))).append("</c:v></c:pt>");
         s.append("</c:strCache></c:strRef></c:cat>")
          .append("<c:val><c:numRef><c:f>'").append(sheetName).append("'!$B$9:$B$").append(last)
          .append("</c:f><c:numCache><c:formatCode>#,##0.00</c:formatCode><c:ptCount val=\"")
@@ -351,11 +348,9 @@ public final class ExcelReportWriter {
             s.append("<c:pt idx=\"").append(i).append("\"><c:v>")
              .append(String.format(Locale.US,"%.2f",categories.get(i).total/100.0))
              .append("</c:v></c:pt>");
-        s.append("</c:numCache></c:numRef></c:val></c:ser>")
-         .append("<c:firstSliceAng val=\"270\"/></c:pieChart></c:plotArea>")
+        s.append("</c:numCache></c:numRef></c:val></c:ser></c:pieChart></c:plotArea>")
          .append("<c:legend><c:legendPos val=\"r\"/><c:layout/><c:overlay val=\"0\"/></c:legend>")
-         .append("<c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/>")
-         .append("</c:chart></c:chartSpace>");
+         .append("<c:plotVisOnly val=\"1\"/></c:chart></c:chartSpace>");
         return s.toString();
     }
 

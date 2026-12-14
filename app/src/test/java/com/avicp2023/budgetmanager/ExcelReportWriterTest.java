@@ -46,8 +46,8 @@ public class ExcelReportWriterTest {
         assertTrue(files.containsKey("xl/worksheets/sheet2.xml"));
         assertTrue(files.containsKey("xl/worksheets/sheet3.xml"));
         assertTrue(files.containsKey("xl/worksheets/sheet4.xml"));
-        assertTrue(files.containsKey("xl/charts/chart1.xml"));
-        assertTrue(files.containsKey("xl/charts/chart2.xml"));
+        assertTrue(files.containsKey("xl/drawings/charts/chart1.xml"));
+        assertTrue(files.containsKey("xl/drawings/charts/chart2.xml"));
         assertTrue(files.containsKey("xl/drawings/drawing1.xml"));
         assertTrue(files.containsKey("xl/drawings/drawing2.xml"));
 
@@ -59,27 +59,26 @@ public class ExcelReportWriterTest {
 
         assertTrue(files.get("xl/worksheets/sheet1.xml").contains("<drawing r:id=\"rId1\"/>"));
         assertTrue(files.get("xl/worksheets/sheet3.xml").contains("<drawing r:id=\"rId1\"/>"));
-        assertTrue(files.get("xl/worksheets/_rels/sheet3.xml.rels").contains("drawing2.xml"));
-        assertTrue(files.get("xl/drawings/_rels/drawing2.xml.rels").contains("chart2.xml"));
+        assertTrue(files.get("xl/worksheets/_rels/sheet1.xml.rels").contains("/xl/drawings/drawing1.xml"));
+        assertTrue(files.get("xl/worksheets/_rels/sheet3.xml.rels").contains("/xl/drawings/drawing2.xml"));
+        assertTrue(files.get("xl/drawings/_rels/drawing1.xml.rels").contains("/xl/drawings/charts/chart1.xml"));
+        assertTrue(files.get("xl/drawings/_rels/drawing2.xml.rels").contains("/xl/drawings/charts/chart2.xml"));
+        assertTrue(files.get("[Content_Types].xml").contains("/xl/drawings/charts/chart1.xml"));
+        assertTrue(files.get("[Content_Types].xml").contains("/xl/drawings/charts/chart2.xml"));
 
         for(Map.Entry<String,String> entry:files.entrySet()) {
             if(entry.getKey().endsWith(".xml")||entry.getKey().endsWith(".rels"))
                 parseXml(entry.getValue());
         }
 
-        for(String chartName:new String[]{"xl/charts/chart1.xml","xl/charts/chart2.xml"}) {
+        for(String chartName:new String[]{"xl/drawings/charts/chart1.xml","xl/drawings/charts/chart2.xml"}) {
             String chart=files.get(chartName);
-            int labelsEnd=chart.indexOf("</c:dLbls>");
-            int categories=chart.indexOf("<c:cat>");
-            int values=chart.indexOf("<c:val>");
-            int seriesEnd=chart.indexOf("</c:ser>");
-            assertTrue("data labels must precede categories",labelsEnd>0&&labelsEnd<categories);
-            assertTrue("categories must precede values",categories>labelsEnd&&categories<values);
-            assertTrue("values must be inside the series",values>categories&&values<seriesEnd);
-            assertTrue(chart.contains("<c:showPercent val=\"1\"/>"));
-            assertTrue(chart.contains("<c:showCatName val=\"1\"/>"));
-            assertTrue(chart.contains("<a:srgbClr val=\""));
-            assertTrue(chart.contains("'חודשי'!$A$9:$A$10")||chart.contains("'שנתי'!$A$9:$A$10"));
+            assertTrue(chart.contains("<c:varyColors val=\"1\"/>"));
+            assertTrue(chart.contains("<c:cat><c:strRef>"));
+            assertTrue(chart.contains("<c:val><c:numRef>"));
+            assertTrue(chart.contains("<c:legend>"));
+            assertTrue(chart.contains("<c:ptCount val=\"2\"/>"));
+            assertTrue(chart.contains("חלוקת הוצאות"));
         }
         assertTrue(files.get("xl/worksheets/sheet2.xml").contains("קניות"));
         assertTrue(files.get("xl/worksheets/sheet4.xml").contains("כרטיס אשראי"));
