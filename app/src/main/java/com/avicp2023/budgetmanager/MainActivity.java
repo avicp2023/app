@@ -53,8 +53,8 @@ public class MainActivity extends Activity {
     private String detailPaymentMethod = null;
     private boolean detailAggregateTypeMode = false;
     private static final int REQ_BACKUP = 7101, REQ_CSV = 7102, REQ_RESTORE = 7103, REQ_CATEGORY_ICON = 7104, REQ_EXCEL = 7105;
-    private LocalDate[] pendingExcelRange;
-    private String pendingExcelPeriodLabel = "חודש";
+    private LocalDate[] pendingExcelMonthRange;
+    private LocalDate[] pendingExcelYearRange;
     private String[] pendingCategoryIcon;
     private FrameLayout pendingCategoryIconPreview;
     private final String[] emojiOptions = {"🛒","🧺","🍽️","🍎","🥦","🍞","🥩","☕","🏠","🏢","🛋️","🛏️","🚿","🚰","🧹","💡","🔌","🚗","🚕","🚌","🚆","⛽","🚲","🅿️","✈️","🏨","🧳","🩺","💊","🦷","🏥","👕","👟","🧸","🐶","🐱","🐾","📚","🎓","💼","📱","💻","🌐","📞","🎧","🎮","🎨","🎵","⚽","🏋️","🏊","🎬","🎁","💐","🏦","💳","💸","📈","🛡️","📦","🛠️","🧰","📶"};
@@ -1806,7 +1806,7 @@ public class MainActivity extends Activity {
         backup.addView(text("גיבוי וייצוא",16,Color.rgb(18,45,86),true));
         backup.addView(text("המידע נשמר במכשיר. מומלץ ליצור גיבוי לפני החלפת מכשיר או התקנה מחדש.",11,Color.rgb(103,122,148),false));
         backup.addView(actionButton("יצירת גיבוי מלא (JSON)",Color.rgb(31,103,210),()->backupIntent()),params(-1,dp(45),0,dp(10),0,0));
-        backup.addView(actionButton("ייצוא דוח Excel צבעוני עם תרשים",Color.rgb(37,99,235),()->showExcelExportDialog()),params(-1,dp(45),0,dp(8),0,0));
+        backup.addView(actionButton("ייצוא דוח Excel חודשי ושנתי עם תרשימים",Color.rgb(37,99,235),()->excelIntent()),params(-1,dp(45),0,dp(8),0,0));
         backup.addView(actionButton("ייצוא תנועות ל־CSV",Color.rgb(26,83,166),()->csvIntent()),params(-1,dp(45),0,dp(8),0,0));
         backup.addView(actionButton("שחזור מגיבוי",Color.rgb(103,122,148),()->restoreIntent()),params(-1,dp(45),0,dp(8),0,0));
         b.addView(backup,params(-1,-2,0,0,0,12));
@@ -2044,20 +2044,27 @@ public class MainActivity extends Activity {
     private void csvIntent() {
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");i.putExtra(Intent.EXTRA_TITLE,"nihul-taktziv-transactions-"+LocalDate.now()+".csv");startActivityForResult(i,REQ_CSV);
     }
-    private void showExcelExportDialog() {
-        String[] labels={"שבוע נוכחי","מחזור חודשי","שנה נוכחית"};
-        new AlertDialog.Builder(this).setTitle("בחירת תקופת הדוח")
-                .setItems(labels,(dialog,which)->excelIntent(which)).show();
-    }
-
-    private void excelIntent(int period) {
-        pendingExcelRange=statisticsDateRange(period);
-        pendingExcelPeriodLabel=new String[]{"שבוע","חודש","שנה"}[period];
+    private void excelIntent() {
+        pendingExcelMonthRange=statisticsDateRange(1);
+        pendingExcelYearRange=statisticsDateRange(2);
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        i.putExtra(Intent.EXTRA_TITLE,"דוח-ניהול-תקציב-"+pendingExcelPeriodLabel+"-"+LocalDate.now()+".xlsx");
+        i.putExtra(Intent.EXTRA_TITLE,"דוח-ניהול-תקציב-חודשי-ושנתי-"+LocalDate.now()+".xlsx");
         startActivityForResult(i,REQ_EXCEL);
+    }
+
+    private ExcelReportWriter.ReportData buildExcelReportData(String period,LocalDate[] range) {
+        String start=range[0].toString(),end=range[1].toString();
+        long income=db.sumIncludingRecurringForecast("INCOME",start,end);
+        long expense=db.sumIncludingRecurringForecast("EXPENSE",start,end);
+        long actualIncome=db.sum("INCOME",start,end);
+        long actualExpense=db.sum("EXPENSE",start,end);
+        List<BudgetDb.CategoryTotal> expenses=db.categoryTotalsIncludingRecurringForecast(start,end,"EXPENSE");
+        List<BudgetDb.CategoryTotal> incomes=db.categoryTotalsIncludingRecurringForecast(start,end,"INCOME");
+        List<BudgetDb.TransactionRecord> transactions=db.transactions("","ALL",start,end);
+        return new ExcelReportWriter.ReportData(period,start,end,income,expense,
+                actualIncome,actualExpense,expenses,incomes,transactions);
     }
 
     private void restoreIntent() {
@@ -2080,21 +2087,17 @@ public class MainActivity extends Activity {
             else if(requestCode==REQ_BACKUP){try(OutputStream out=getContentResolver().openOutputStream(uri)){out.write(db.exportJson().getBytes(StandardCharsets.UTF_8));}toast("הגיבוי נוצר בהצלחה");}
             else if(requestCode==REQ_CSV){try(OutputStream out=getContentResolver().openOutputStream(uri)){out.write(db.exportCsv().getBytes(StandardCharsets.UTF_8));}toast("קובץ CSV נשמר");}
             else if(requestCode==REQ_EXCEL){
-                if(pendingExcelRange==null)throw new IllegalStateException("לא נבחרה תקופת דוח");
-                String start=pendingExcelRange[0].toString(),end=pendingExcelRange[1].toString();
-                long income=db.sumIncludingRecurringForecast("INCOME",start,end);
-                long expense=db.sumIncludingRecurringForecast("EXPENSE",start,end);
-                long actualIncome=db.sum("INCOME",start,end),actualExpense=db.sum("EXPENSE",start,end);
-                List<BudgetDb.CategoryTotal> expenseCategories=db.categoryTotalsIncludingRecurringForecast(start,end,"EXPENSE");
-                List<BudgetDb.CategoryTotal> incomeCategories=db.categoryTotalsIncludingRecurringForecast(start,end,"INCOME");
-                List<BudgetDb.TransactionRecord> transactions=db.transactions("","ALL",start,end);
+                if(pendingExcelMonthRange==null||pendingExcelYearRange==null)
+                    throw new IllegalStateException("לא ניתן להכין את דוחות החודש והשנה");
+                ExcelReportWriter.ReportData monthly=buildExcelReportData("חודשי",pendingExcelMonthRange);
+                ExcelReportWriter.ReportData yearly=buildExcelReportData("שנתי",pendingExcelYearRange);
                 try(OutputStream out=getContentResolver().openOutputStream(uri)){
                     if(out==null)throw new IllegalStateException("לא ניתן לפתוח את קובץ היעד");
-                    ExcelReportWriter.write(out,pendingExcelPeriodLabel,start,end,income,expense,
-                            actualIncome,actualExpense,expenseCategories,incomeCategories,transactions);
+                    ExcelReportWriter.write(out,monthly,yearly);
                 }
-                pendingExcelRange=null;
-                toast("דוח Excel נשמר בהצלחה");
+                pendingExcelMonthRange=null;
+                pendingExcelYearRange=null;
+                toast("דוח Excel חודשי ושנתי נשמר בהצלחה");
             }
             else if(requestCode==REQ_RESTORE){StringBuilder s=new StringBuilder();try(InputStream in=getContentResolver().openInputStream(uri)){byte[] buf=new byte[4096];int n;while((n=in.read(buf))>0)s.append(new String(buf,0,n,StandardCharsets.UTF_8));}db.importJson(s.toString());db.processRecurring();toast("הגיבוי שוחזר בהצלחה");render();}
         } catch(Exception e){new AlertDialog.Builder(this).setTitle("לא ניתן להשלים את הפעולה").setMessage(e.getMessage()==null?"שגיאה בקריאת הקובץ":e.getMessage()).setPositiveButton("אישור",null).show();}
