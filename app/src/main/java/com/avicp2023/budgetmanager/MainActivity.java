@@ -808,10 +808,15 @@ public class MainActivity extends Activity {
     }
 
     private void showTransactionActions(BudgetDb.TransactionRecord t) {
+        boolean recurring=t.recurringId>0;
+        String[] actions=recurring
+                ?new String[]{"עריכת תנועה זו בלבד","עריכת תנועה זו וכל התנועות הבאות","מחיקת תנועה"}
+                :new String[]{"עריכת תנועה","מחיקת תנועה"};
         new AlertDialog.Builder(this).setTitle(categoryIconLabel(t.categoryIcon)+" "+t.categoryName)
-            .setItems(new String[]{"עריכת תנועה","מחיקת תנועה"},(d,w)->{
-                if(w==0)showTransactionDialog(t.type,t);
-                else if(t.recurringId>0) {
+            .setItems(actions,(d,w)->{
+                if(w==0)showTransactionDialog(t.type,t,false);
+                else if(recurring&&w==1)showTransactionDialog(t.type,t,true);
+                else if(recurring) {
                     new AlertDialog.Builder(this).setTitle("מחיקת תנועה מחזורית")
                             .setMessage("התנועה נוצרה מהוראה מחזורית. האם למחוק גם את ההוראה מההגדרות ואת כל התנועות שכבר נוצרו ממנה, או למחוק רק את התנועה הזאת?")
                             .setNegativeButton("ביטול",null)
@@ -832,6 +837,10 @@ public class MainActivity extends Activity {
     }
 
     private void showTransactionDialog(String type,BudgetDb.TransactionRecord existing) {
+        showTransactionDialog(type,existing,false);
+    }
+
+    private void showTransactionDialog(String type,BudgetDb.TransactionRecord existing,boolean applyToFuture) {
         List<BudgetDb.Category> cats=db.categories(type);
         if(cats.isEmpty()){toast("אין קטגוריות לסוג זה. הוסף קטגוריה בהגדרות.");return;}
         LinearLayout form=formBox();
@@ -879,7 +888,10 @@ public class MainActivity extends Activity {
             toggle.setOnCheckedChangeListener((button,checked)->
                     recurrenceOptions.setVisibility(checked?View.VISIBLE:View.GONE));
         } else {
-            TextView notice=text("↻ תנועה זו נוצרה מהוראה מחזורית. אפשר לנהל את ההוראה במסך ההגדרות.",11,Color.rgb(53,130,111),true);
+            String scopeMessage=applyToFuture
+                    ?"↻ השינוי יחול על תנועה זו ועל כל החיובים הבאים של ההוראה המחזורית."
+                    :"↻ השינוי יחול רק על התנועה הזו. ההוראה והחיובים הבאים לא ישתנו.";
+            TextView notice=text(scopeMessage,11,Color.rgb(37,99,235),true);
             form.addView(notice,params(-1,-2,0,dp(8),0,0));
         }
 
@@ -904,7 +916,13 @@ public class MainActivity extends Activity {
             String description=note.getText().toString().trim();
             String pay=String.valueOf(payment.getSelectedItem());
             boolean makeRecurring=recurringToggle!=null&&recurringToggle.isChecked();
-            if(makeRecurring) {
+            if(existing!=null&&existing.recurringId>0&&applyToFuture) {
+                BudgetDb.RecurringRule rule=db.recurringRule(existing.recurringId);
+                if(rule==null){toast("ההוראה המחזורית כבר אינה קיימת");return false;}
+                db.updateRecurringFromTransaction(existing.recurringId,existing.id,type,value,selected,
+                        description,dt,pay,rule.frequency,rule.endDate);
+                db.processRecurring();
+            } else if(makeRecurring) {
                 String frequency=frequencyCodes[frequencyChoice.getSelectedItemPosition()];
                 LocalDate next=nextOccurrence(LocalDate.parse(dt),frequency);
                 String endDate=resolveRecurringEndDate(selectedEndControls,dt,next);
@@ -914,7 +932,10 @@ public class MainActivity extends Activity {
                 db.processRecurring();
             } else if(existing==null)db.addTransaction(type,value,selected,description,dt,pay);
             else db.updateTransaction(existing.id,type,value,selected,description,dt,pay);
-            toast(makeRecurring?"התנועה נשמרה כהוראה מחזורית":(existing==null?"התנועה נשמרה":"התנועה עודכנה"));
+            toast(existing!=null&&existing.recurringId>0&&applyToFuture
+                    ?"התנועה והחיובים הבאים עודכנו"
+                    :makeRecurring?"התנועה נשמרה כהוראה מחזורית"
+                    :(existing==null?"התנועה נשמרה":"התנועה עודכנה"));
             render();
             return true;
         });
@@ -1576,8 +1597,8 @@ public class MainActivity extends Activity {
                     periodNet>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
         }
         summary.addView(text("נרשם בפועל: "+money(actual),11,Color.rgb(45,92,158),true));
-        if(expected>0)summary.addView(text("מתוך הסכום: "+money(expected)+
-                " צפויים מהוראות מחזוריות שטרם נרשמו.",11,Color.rgb(37,99,235),true));
+        if(expected>0)summary.addView(text("צפוי אך טרם נרשם: "+money(expected)+
+                " מהוראות מחזוריות.",11,Color.rgb(37,99,235),true));
         b.addView(summary,params(-1,-2,0,0,0,11));
 
         addText(b,"תנועות שנרשמו",16,Color.rgb(20,48,91),true,0,7);
@@ -1593,10 +1614,13 @@ public class MainActivity extends Activity {
         }
 
         List<BudgetDb.RecurringRule> matchingRules=new ArrayList<>();
-        if(detailPaymentMethod==null&&!detailAggregateTypeMode){
+        if(detailPaymentMethod==null){
             for(BudgetDb.RecurringRule rule:db.recurringRules()){
-                if(rule.active&&rule.categoryId==categoryDetailId&&categoryDetailType.equals(rule.type))
-                    matchingRules.add(rule);
+                if(!rule.active)continue;
+                boolean matches=detailAggregateTypeMode
+                        ?("ALL".equals(categoryDetailType)||categoryDetailType.equals(rule.type))
+                        :(rule.categoryId==categoryDetailId&&categoryDetailType.equals(rule.type));
+                if(matches)matchingRules.add(rule);
             }
         }
         if(!matchingRules.isEmpty()){
@@ -1615,20 +1639,25 @@ public class MainActivity extends Activity {
                     if(!due.isBefore(range[0])&&due.isAfter(today)){
                         hasForecast=true;
                         LinearLayout item=card();
+                        String typeLabel="INCOME".equals(rule.type)?"הכנסה":"הוצאה";
                         item.addView(text("צפוי · "+DateFormats.display(due.toString())+
-                                " · "+money(rule.amount),13,Color.rgb(37,99,235),true));
+                                " · "+money(rule.amount)+" · "+typeLabel+" · "+rule.categoryName,
+                                13,Color.rgb(37,99,235),true));
                         String description=(rule.note==null||rule.note.trim().isEmpty())?
                                 "ללא תיאור":rule.note.trim();
                         item.addView(text(description,11,Color.rgb(103,122,148),false));
                         item.addView(text("תדירות: "+frequencyHeb(rule.frequency)+
-                                " · אמצעי תשלום: הוראה קבועה",10,Color.rgb(103,122,148),false));
+                                " · טרם נרשם בפועל",10,Color.rgb(103,122,148),false));
+                        item.addView(actionButton("עריכת ההוראה המחזורית",Color.rgb(31,103,210),
+                                ()->showRecurringDialog(rule.type,rule)),params(-1,42,0,dp(7),0,0));
+                        item.setOnClickListener(v->showRecurringDialog(rule.type,rule));
                         forecasts.addView(item,params(-1,-2,0,0,0,7));
                     }
                     due=nextOccurrence(due,rule.frequency);
                 }
             }
             if(hasForecast){
-                addText(b,"חיובים צפויים מהוראות מחזוריות",16,Color.rgb(20,48,91),true,8,7);
+                addText(b,"חיובים צפויים — טרם נרשמו בפועל",16,Color.rgb(20,48,91),true,8,7);
                 b.addView(forecasts,params(-1,-2,0,0,0,8));
             }
         }
@@ -1797,6 +1826,7 @@ public class MainActivity extends Activity {
             toggleBox.addView(status);
             toggleBox.addView(activeSwitch);
             line.addView(toggleBox,params(-2,-2,8,0,0,0));
+            line.setOnClickListener(v->showRecurringDialog(r.type,r));
             line.setOnLongClickListener(v->{new AlertDialog.Builder(this).setMessage("למחוק את ההוראה המחזורית? תנועות שכבר נוצרו יישארו.").setNegativeButton("ביטול",null).setPositiveButton("מחיקה",(d,w)->{db.deleteRecurring(r.id);render();}).show();return true;});
             recurringSection.addView(line,params(-1,-2,0,dp(9),0,0));addDivider(recurringSection);
         }
@@ -1810,7 +1840,7 @@ public class MainActivity extends Activity {
         backup.addView(actionButton("ייצוא תנועות ל־CSV",Color.rgb(26,83,166),()->csvIntent()),params(-1,dp(45),0,dp(8),0,0));
         backup.addView(actionButton("שחזור מגיבוי",Color.rgb(103,122,148),()->restoreIntent()),params(-1,dp(45),0,dp(8),0,0));
         b.addView(backup,params(-1,-2,0,0,0,12));
-        b.addView(infoCard("גרסה","ניהול תקציב 2.4.4",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
+        b.addView(infoCard("גרסה","ניהול תקציב 2.4.5",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
         addText(b,"הנתונים נשמרים מקומית בלבד. האפליקציה אינה דורשת הרשאת אינטרנט.",11,Color.rgb(103,122,148),false,0,10);
     }
 
@@ -1992,6 +2022,10 @@ public class MainActivity extends Activity {
     }
 
     private void showRecurringDialog(String type) {
+        showRecurringDialog(type,null);
+    }
+
+    private void showRecurringDialog(String type,BudgetDb.RecurringRule existing) {
         List<BudgetDb.Category> cats=db.categories(type);
         if(cats.isEmpty()){toast("אין קטגוריות מתאימות");return;}
         LinearLayout form=formBox();
@@ -1999,23 +2033,42 @@ public class MainActivity extends Activity {
         Spinner cat=spinner(cats.toArray(new BudgetDb.Category[0]));
         EditText note=edit("תיאור",InputType.TYPE_CLASS_TEXT);
         Spinner freq=spinner(frequencyLabels);
-        EditText next=edit("תאריך חיוב ראשון yyyy-MM-dd",InputType.TYPE_CLASS_TEXT);
+        EditText next=edit("תאריך החיוב הבא DD/MM/YY או DD/MM",InputType.TYPE_CLASS_TEXT);
         next.setText(DateFormats.display(LocalDate.now().toString()));next.setTextDirection(View.TEXT_DIRECTION_LTR);
         form.addView(fieldLabel("סכום"));form.addView(amount);
         form.addView(fieldLabel("קטגוריה"));form.addView(cat);
         form.addView(fieldLabel("תיאור"));form.addView(note);
         form.addView(fieldLabel("תדירות"));form.addView(freq);
-        form.addView(fieldLabel("תאריך ראשון"));form.addView(next);
+        form.addView(fieldLabel(existing==null?"תאריך חיוב ראשון":"תאריך החיוב הבא"));form.addView(next);
         RecurrenceEndControls endControls=addRecurringEndControls(form,next);
-        showFormDialog("הוספת הוראה מחזורית",form,"שמירה",()->{
+        if(existing!=null){
+            amount.setText(formatInput(existing.amount));
+            note.setText(existing.note==null?"":existing.note);
+            next.setText(DateFormats.display(existing.nextDue));
+            for(int i=0;i<cats.size();i++)if(cats.get(i).id==existing.categoryId){cat.setSelection(i);break;}
+            for(int i=0;i<frequencyCodes.length;i++)if(frequencyCodes[i].equals(existing.frequency)){freq.setSelection(i);break;}
+            if(existing.endDate!=null&&!existing.endDate.trim().isEmpty()){
+                endControls.mode.setSelection(1);
+                endControls.endDate.setText(DateFormats.display(existing.endDate));
+            }
+        }
+        showFormDialog(existing==null?"הוספת הוראה מחזורית":"עריכת הוראה מחזורית",
+                form,existing==null?"שמירה":"שמירת שינויים",()->{
             long value=parseMoney(amount.getText().toString());
             String n=DateFormats.toIso(next.getText().toString().trim());
             if(value<=0){amount.setError("הזן סכום תקין");return false;}
-            if(n==null){next.setError("הזן תאריך בפורמט DD/MM/YY");return false;}
+            if(n==null){next.setError("הזן תאריך תקין בפורמט DD/MM או DD/MM/YY");return false;}
             String endDate=resolveRecurringEndDate(endControls,n,LocalDate.parse(n));
             if(endDate==null)return false;
-            db.addRecurring(type,value,(BudgetDb.Category)cat.getSelectedItem(),note.getText().toString().trim(),frequencyCodes[freq.getSelectedItemPosition()],n,endDate);
-            db.processRecurring();toast("ההוראה נשמרה");render();return true;
+            BudgetDb.Category selected=(BudgetDb.Category)cat.getSelectedItem();
+            if(selected==null){toast("בחר קטגוריה");return false;}
+            String frequency=frequencyCodes[freq.getSelectedItemPosition()];
+            String description=note.getText().toString().trim();
+            if(existing==null)db.addRecurring(type,value,selected,description,frequency,n,endDate);
+            else db.updateRecurring(existing.id,type,value,selected,description,frequency,n,endDate);
+            db.processRecurring();
+            toast(existing==null?"ההוראה נשמרה":"ההוראה המחזורית וכל החיובים הבאים עודכנו");
+            render();return true;
         });
     }
 

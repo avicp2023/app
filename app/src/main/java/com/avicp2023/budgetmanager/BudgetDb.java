@@ -218,16 +218,16 @@ public class BudgetDb extends SQLiteOpenHelper {
         if (query != null && !query.trim().isEmpty()) {
             String value=query.trim();
             String q="%"+value+"%";
-            Long cents=parseAmountSearch(value);
             String exactDate=DateFormats.toIso(value);
-            if(cents!=null){
-                sql.append(" AND (note LIKE ? OR category_name LIKE ? OR date LIKE ? OR amount=?)");
-                args.add(q);args.add(q);args.add(q);args.add(String.valueOf(cents));
-            }else if(exactDate!=null){
-                // Dates are stored as ISO (yyyy-MM-dd), while the UI displays DD/MM/YY.
-                // Normalize the query and compare the stored date directly.
+            Long cents=parseAmountSearch(value);
+            if(exactDate!=null){
+                // Date parsing comes first: dotted dates such as DD.MM must not be read as amounts.
+                // DateFormats accepts slash, dot, hyphen, mixed separators and an omitted year.
                 sql.append(" AND (date=? OR note LIKE ? OR category_name LIKE ?)");
                 args.add(exactDate);args.add(q);args.add(q);
+            }else if(cents!=null){
+                sql.append(" AND (note LIKE ? OR category_name LIKE ? OR date LIKE ? OR amount=?)");
+                args.add(q);args.add(q);args.add(q);args.add(String.valueOf(cents));
             }else{
                 sql.append(" AND (note LIKE ? OR category_name LIKE ? OR date LIKE ?)");
                 args.add(q);args.add(q);args.add(q);
@@ -455,6 +455,47 @@ public class BudgetDb extends SQLiteOpenHelper {
                     c.getString(c.getColumnIndexOrThrow("next_due")),
                     c.getString(c.getColumnIndexOrThrow("end_date")),
                     c.getInt(c.getColumnIndexOrThrow("active")) == 1);
+        }
+    }
+
+    /** Update a recurring instruction without changing transactions already recorded. */
+    public void updateRecurring(long id,String type,long amount,Category category,String note,
+                                String frequency,String nextDue,String endDate) {
+        ContentValues v=new ContentValues();
+        v.put("type",type);v.put("amount",amount);v.put("category_id",category.id);
+        v.put("category_name",category.name);v.put("category_icon",category.icon);
+        v.put("note",note);v.put("frequency",frequency);v.put("next_due",nextDue);
+        v.put("end_date",endDate);
+        getWritableDatabase().update("recurring",v,"_id=?",new String[]{String.valueOf(id)});
+    }
+
+    /** Edit the selected occurrence and apply the updated terms to future occurrences. */
+    public void updateRecurringFromTransaction(long recurringId,long transactionId,String type,
+            long amount,Category category,String note,String date,String payment,
+            String frequency,String endDate) {
+        SQLiteDatabase database=getWritableDatabase();
+        database.beginTransaction();
+        try {
+            LocalDate next=nextDate(LocalDate.parse(date),frequency);
+            LocalDate today=LocalDate.now();
+            while(!next.isAfter(today))next=nextDate(next,frequency);
+
+            ContentValues rule=new ContentValues();
+            rule.put("type",type);rule.put("amount",amount);rule.put("category_id",category.id);
+            rule.put("category_name",category.name);rule.put("category_icon",category.icon);
+            rule.put("note",note);rule.put("frequency",frequency);
+            rule.put("next_due",next.toString());rule.put("end_date",endDate);
+            database.update("recurring",rule,"_id=?",new String[]{String.valueOf(recurringId)});
+
+            ContentValues transaction=new ContentValues();
+            transaction.put("type",type);transaction.put("amount",amount);
+            transaction.put("category_id",category.id);transaction.put("category_name",category.name);
+            transaction.put("category_icon",category.icon);transaction.put("note",note);
+            transaction.put("date",date);transaction.put("payment",payment);
+            database.update("transactions",transaction,"_id=?",new String[]{String.valueOf(transactionId)});
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
         }
     }
 
