@@ -10,7 +10,7 @@ public final class StatisticsPeriods {
     private StatisticsPeriods() { }
 
     public static LocalDate[] range(LocalDate date,int period,int budgetCycleStartDay) {
-        return range(date,period,budgetCycleStartDay,LocalDate.of(1900,1,1));
+        return range(date,period,budgetCycleStartDay,date);
     }
 
     public static LocalDate[] range(LocalDate date,int period,int budgetCycleStartDay,LocalDate dataStartDate) {
