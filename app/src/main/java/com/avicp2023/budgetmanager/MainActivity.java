@@ -486,27 +486,45 @@ public class MainActivity extends Activity {
                 db.sumFutureRecurring("INCOME",tomorrow.toString(),cycleEnd.toString());
         long remainingVariableExpenses=FinanceInsights.projectedVariableExpenses(
                 nonRecurringExpensesToDate,elapsedDays,remainingDays);
-        long forecastEndBalance=FinanceInsights.projectedEndBalanceWithVariableExpenses(balance,
-                futureRecurringIncome,futureRecurringExpenses,remainingVariableExpenses);
+        long committedForecastBalance=FinanceInsights.projectedBalanceFromRecurring(
+                balance,futureRecurringIncome,futureRecurringExpenses);
+        long forecastEndBalance=FinanceInsights.projectedEndBalanceWithVariableExpenses(
+                committedForecastBalance,0,0,remainingVariableExpenses);
 
-        LinearLayout forecastCard=card();
-        forecastCard.addView(text("תחזית ליתרה בסוף מחזור התקציב",15,Color.rgb(20,48,91),true));
-        forecastCard.addView(text(money(forecastEndBalance),23,
-                forecastEndBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
-        forecastCard.addView(text("יתרה נוכחית: "+money(balance),11,Color.rgb(45,92,158),true));
-        forecastCard.addView(text("הכנסות מחזוריות שטרם נרשמו: +"+money(futureRecurringIncome),
-                11,Color.rgb(45,92,158),true));
-        forecastCard.addView(text("הוצאות מחזוריות שטרם נרשמו: −"+money(futureRecurringExpenses),
-                11,Color.rgb(45,92,158),true));
-        forecastCard.addView(text("הוצאות משתנות משוערות עד סוף המחזור: −"+money(remainingVariableExpenses),
-                11,Color.rgb(177,91,103),true));
-        forecastCard.addView(text("הוצאות משתנות מחושבות לפי ממוצע ההוצאות שאינן מחזוריות שנרשמו עד היום, כפול מספר הימים שנותרו.",
+        LinearLayout committedForecastCard=card();
+        committedForecastCard.addView(text("תחזית לפי הוראות מחזוריות קיימות",15,Color.rgb(20,48,91),true));
+        committedForecastCard.addView(text(money(committedForecastBalance),23,
+                committedForecastBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
+        committedForecastCard.addView(text("יתרה צפויה בסוף המחזור · ללא אומדנים",11,Color.rgb(45,92,158),true));
+        committedForecastCard.addView(text("יתרה נוכחית: "+money(balance),11,Color.rgb(45,92,158),true));
+        committedForecastCard.addView(text("הכנסות מחזוריות מתוזמנות: +"+money(futureRecurringIncome),
+                11,Color.rgb(35,145,112),true));
+        committedForecastCard.addView(text("הוצאות מחזוריות מתוזמנות: −"+money(futureRecurringExpenses),
+                11,Color.rgb(190,74,91),true));
+        committedForecastCard.addView(text("מבוסס רק על הוראות מחזוריות פעילות עם סכום ותאריך חיוב. אינו כולל הוצאות משתנות משוערות.",
                 10,Color.rgb(103,122,148),false));
-        forecastCard.addView(text("תקופה: "+DateFormats.display(cycleStart.toString())+" – "+
+        committedForecastCard.addView(text("תקופה: "+DateFormats.display(cycleStart.toString())+" – "+
                 DateFormats.display(cycleEnd.toString())+" · "+remainingDays+" ימים נותרו",
                 10,Color.rgb(103,122,148),false));
-        forecastCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",StatisticsPeriods.MONTH));
-        parent.addView(forecastCard,params(-1,-2,0,0,0,9));
+        committedForecastCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",StatisticsPeriods.MONTH));
+        parent.addView(committedForecastCard,params(-1,-2,0,0,0,9));
+
+        LinearLayout variableEstimateCard=card();
+        variableEstimateCard.addView(text("אומדן הוצאות משתנות · הערכה בלבד",15,Color.rgb(125,78,20),true));
+        variableEstimateCard.addView(text("−"+money(remainingVariableExpenses),23,Color.rgb(177,91,103),true));
+        variableEstimateCard.addView(text("זהו חישוב משוער, לא חיוב מתוזמן ולא התחייבות ודאית.",11,
+                Color.rgb(125,78,20),true));
+        variableEstimateCard.addView(text("האומדן מבוסס על ממוצע ההוצאות שאינן מחזוריות שנרשמו עד היום, כפול "+remainingDays+" הימים שנותרו.",
+                10,Color.rgb(103,122,148),false));
+        parent.addView(variableEstimateCard,params(-1,-2,0,0,0,7));
+
+        LinearLayout combinedForecastCard=card();
+        combinedForecastCard.addView(text("תרחיש משוער · כולל הוצאות משתנות",14,Color.rgb(103,122,148),true));
+        combinedForecastCard.addView(text(money(forecastEndBalance),21,
+                forecastEndBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
+        combinedForecastCard.addView(text("תחזית לפי הוראות קיימות פחות אומדן ההוצאות המשתנות. הסכום עשוי להשתנות בפועל.",
+                10,Color.rgb(103,122,148),false));
+        parent.addView(combinedForecastCard,params(-1,-2,0,0,0,7));
 
         renderBudgetAlerts(parent,cycleStart,cycleEnd,projectedExpense,monthlyBudget);
         renderSavingsGoal(parent);

@@ -62,7 +62,7 @@ jobs:
         run: |
           gradle --no-daemon clean :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v2.4.9.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v2.5.0.apk
 
       - name: Verify signature against current release
         shell: bash
@@ -85,14 +85,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.4.9
+          tag_name: v2.5.0
           target_commitish: budget-manager
-          name: ניהול תקציב v2.4.9
+          name: ניהול תקציב v2.5.0
           body: |
-            גרסה 2.4.9 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
+            גרסה 2.5.0 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
 
             - תאריך תחילת הנתונים נקבע אוטומטית לפי התנועה הראשונה שנשמרה באפליקציה ונשמר בהגדרות הנתונים
             - תיקון היתרה הכוללת: היא מסוכמת כעת מאותו תאריך תחילת שימוש ועד היום, כמו פירוט ״הכול״ בסטטיסטיקה; תנועות עתידיות אינן נכללות ביתרה הנוכחית
+            - הפרדה ברורה בתחזית: יתרה לפי הוראות מחזוריות פעילות מוצגת בנפרד וללא אומדנים; הוצאות משתנות מוצגות בכרטיס נפרד המסומן כהערכה בלבד; תרחיש משולב מסומן במפורש כמשוער
             - היתרה הכוללת, פירוט כל התנועות, התחזיות והסיכומים המצטברים אינם כוללים תקופה שלפני תחילת השימוש באפליקציה
             - חיובים מחזוריים שנוצרו בטעות לפני תאריך תחילת הנתונים נמחקים אוטומטית, ורק חיובים שנוצרו מהתאריך הזה ואילך נשמרים
             - שינוי תאריך של הוראה מחזורית אינו יוצר עוד חיובים היסטוריים לפני תחילת הנתונים
@@ -180,7 +181,7 @@ jobs:
             - לחיצה על סיכומי הכנסות, הוצאות ומאזן פותחת פירוט תנועות מלא לתקופה הנבחרת
             - ברירת המחדל בהוספת הוצאה היא קטגוריית מזון וקניות, ובהוספת הכנסה הכנסה נוספת
             - הזנת תאריך DD/MM ללא שנה משתמשת אוטומטית בשנה הנוכחית
-          files: dist/nihul-taktziv-v2.4.9.apk
+          files: dist/nihul-taktziv-v2.5.0.apk
           make_latest: true
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}

@@ -32,6 +32,13 @@ public final class FinanceInsights {
                 .longValue();
     }
 
+    /** Forecasts only known recurring instructions, keeping estimates out of this figure. */
+    public static long projectedBalanceFromRecurring(long currentBalance,
+                                                      long futureRecurringIncome,
+                                                      long futureRecurringExpenses) {
+        return currentBalance+futureRecurringIncome-futureRecurringExpenses;
+    }
+
     /** Transparent month-end formula: balance + future income - future expenses - variable estimate. */
     public static long projectedEndBalanceWithVariableExpenses(long currentBalance,
                                                                long futureRecurringIncome,

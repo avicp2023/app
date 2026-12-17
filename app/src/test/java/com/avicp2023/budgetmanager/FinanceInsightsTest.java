@@ -33,6 +33,16 @@ public class FinanceInsightsTest {
         assertEquals(1603371,FinanceInsights.projectedVariableExpenses(1185100,17,23));
     }
 
+    @Test public void recurringForecastExcludesVariableExpenseEstimates() {
+        assertEquals(105000,FinanceInsights.projectedBalanceFromRecurring(100000,20000,15000));
+    }
+
+    @Test public void variableEstimateIsAppliedOnlyInSeparateCombinedScenario() {
+        long recurringOnly=FinanceInsights.projectedBalanceFromRecurring(100000,20000,15000);
+        assertEquals(95000,FinanceInsights.projectedEndBalanceWithVariableExpenses(
+                recurringOnly,0,0,10000));
+    }
+
     @Test public void endBalanceForecastBreakdownMatchesDisplayedComponents() {
         assertEquals(-2234194,FinanceInsights.projectedEndBalanceWithVariableExpenses(
                 -978670,1373700,1004300,1624924));
