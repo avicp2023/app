@@ -1220,7 +1220,8 @@ public class MainActivity extends Activity {
     }
 
     private LocalDate[] statisticsDateRange(int period) {
-        return StatisticsPeriods.range(LocalDate.now(),period,budgetCycleStartDay());
+        return StatisticsPeriods.range(LocalDate.now(),period,budgetCycleStartDay(),
+                LocalDate.parse(db.dataStartDate()));
     }
 
     private void addPaymentBreakdown(LinearLayout parent,List<BudgetDb.PaymentTotal> totals) {
