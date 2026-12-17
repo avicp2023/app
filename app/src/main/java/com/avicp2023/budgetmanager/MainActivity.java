@@ -432,7 +432,7 @@ public class MainActivity extends Activity {
         balanceCard.setBackground(balanceGradient);
         balanceCard.addView(text(negativeBalance?"יתרה כוללת · יתרה שלילית":"יתרה כוללת",13,Color.rgb(255,235,238),false));
         balanceCard.addView(text((negativeBalance?"−":"")+money(Math.abs(balance)),30,Color.WHITE,true));
-        balanceCard.addView(text("כולל יתרת פתיחה וכל התנועות שנרשמו · לחיצה לפירוט",11,Color.rgb(222,235,252),false));
+        balanceCard.addView(text("כולל יתרת פתיחה וכל התנועות מתאריך תחילת השימוש · לחיצה לפירוט",11,Color.rgb(222,235,252),false));
         balanceCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",StatisticsPeriods.ALL));
         b.addView(balanceCard,params(-1,-2,0,0,0,14));
         View cycleIncomeCard=summaryCard("הכנסות במחזור",income,"↗",Color.rgb(53,130,111));
@@ -447,7 +447,7 @@ public class MainActivity extends Activity {
         monthlyBudgetCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",StatisticsPeriods.MONTH));
         b.addView(monthlyBudgetCard,params(-1,-2,0,0,0,4));
         addText(b,"מחזור התקציב מתאפס בכל יום "+budgetCycleStartDay()+" בחודש. החישוב כולל תנועות שנרשמו והוראות מחזוריות הצפויות במחזור הנוכחי.",10,Color.rgb(103,122,148),false,0,10);
-        addText(b,"היתרה הכוללת כוללת את כל התקופות; התקציב החודשי מתייחס למחזור התאריכים שמופיע למעלה.",10,Color.rgb(103,122,148),false,0,2);
+        addText(b,"היתרה הכוללת כוללת תנועות מתאריך תחילת השימוש ("+DateFormats.display(db.dataStartDate())+"); התקציב החודשי מתייחס למחזור התאריכים שמופיע למעלה.",10,Color.rgb(103,122,148),false,0,2);
         long yearlyExpense=db.sum("EXPENSE",yearStart,today.toString());
         View yearlyBudgetCard=budgetCard("תקציב שנתי",yBudget,yearlyExpense);
         yearlyBudgetCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",StatisticsPeriods.YEAR));
