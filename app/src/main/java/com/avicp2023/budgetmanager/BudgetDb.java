@@ -471,7 +471,8 @@ public class BudgetDb extends SQLiteOpenHelper {
         long opening = 0;
         try { opening = Long.parseLong(getSetting("opening_balance", "0")); } catch (Exception ignored) { }
         String start=dataStartDate();
-        return opening + sum("INCOME", start, null) - sum("EXPENSE", start, null);
+        String throughToday=LocalDate.now().toString();
+        return opening + sum("INCOME", start, throughToday) - sum("EXPENSE", start, throughToday);
     }
 
     public List<CategoryTotal> categoryTotals(String start, String end, String type) {
