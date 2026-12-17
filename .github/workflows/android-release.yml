@@ -62,7 +62,7 @@ jobs:
         run: |
           gradle --no-daemon clean :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v2.4.5.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v2.4.6.apk
 
       - name: Verify signature against current release
         shell: bash
@@ -72,7 +72,7 @@ jobs:
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           NEW_CERT=$("$SIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')
           test -n "$NEW_CERT"
-          curl -fsSL "https://github.com/avicp2023/app/releases/download/v2.4.5/nihul-taktziv-v2.4.5.apk" -o /tmp/current-stable.apk
+          curl -fsSL "https://github.com/avicp2023/app/releases/download/v2.4.5/nihul-taktziv-v2.4.6.apk" -o /tmp/current-stable.apk
           CURRENT_CERT=$("$SIGNER" verify --print-certs /tmp/current-stable.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')
           echo "New certificate: $NEW_CERT"
           echo "Current certificate: $CURRENT_CERT"
@@ -81,6 +81,17 @@ jobs:
             exit 1
           fi
           echo "Signature matches v2.4.5."
+
+      - name: Remove previous APK assets for this release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="$(sed -n 's/^[[:space:]]*tag_name: //p' .github/workflows/android-release.yml | head -n 1)"
+          ASSET_IDS="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.assets[] | select(.name | endswith(".apk")) | .id' 2>/dev/null || true)"
+          for ASSET_ID in $ASSET_IDS; do
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}"
+          done
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -172,7 +183,7 @@ jobs:
             - לחיצה על סיכומי הכנסות, הוצאות ומאזן פותחת פירוט תנועות מלא לתקופה הנבחרת
             - ברירת המחדל בהוספת הוצאה היא קטגוריית מזון וקניות, ובהוספת הכנסה הכנסה נוספת
             - הזנת תאריך DD/MM ללא שנה משתמשת אוטומטית בשנה הנוכחית
-          files: dist/nihul-taktziv-v2.4.5.apk
+          files: dist/nihul-taktziv-v2.4.6.apk
           make_latest: true
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
