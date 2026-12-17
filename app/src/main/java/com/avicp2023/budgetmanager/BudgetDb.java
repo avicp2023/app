@@ -106,6 +106,11 @@ public class BudgetDb extends SQLiteOpenHelper {
         return LocalDate.now().toString();
     }
 
+    private String clampToDataStart(String start) {
+        String first=dataStartDate();
+        return start==null || start.compareTo(first)<0 ? first : start;
+    }
+
     public List<Category> categories(String type) {
         List<Category> out = new ArrayList<>();
         String sql = "ALL".equals(type) ? "SELECT * FROM categories ORDER BY type, name" : "SELECT * FROM categories WHERE type=? ORDER BY name";
@@ -239,6 +244,7 @@ public class BudgetDb extends SQLiteOpenHelper {
     }
 
     public List<TransactionRecord> transactions(String query,String filter,String start,String end) {
+        if(start!=null)start=clampToDataStart(start);
         List<TransactionRecord> out = new ArrayList<>();
         StringBuilder sql = new StringBuilder("SELECT * FROM transactions WHERE 1=1");
         List<String> args = new ArrayList<>();
@@ -277,6 +283,7 @@ public class BudgetDb extends SQLiteOpenHelper {
     }
 
     public List<TransactionRecord> paymentTransactions(String payment,String type,String start,String end) {
+        start=clampToDataStart(start);
         List<TransactionRecord> out=new ArrayList<>();
         String sql="SELECT * FROM transactions WHERE type=? AND " +
                 "COALESCE(NULLIF(TRIM(payment),''),'לא צוין')=? AND date>=? AND date<=? " +
@@ -335,6 +342,7 @@ public class BudgetDb extends SQLiteOpenHelper {
     }
 
     public List<TransactionRecord> categoryTransactions(long categoryId,String type,String start,String end) {
+        start=clampToDataStart(start);
         List<TransactionRecord> out=new ArrayList<>();
         String sql="SELECT * FROM transactions WHERE category_id=? AND type=? AND date>=? AND date<=? ORDER BY date DESC, _id DESC";
         try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{
@@ -358,6 +366,7 @@ public class BudgetDb extends SQLiteOpenHelper {
     }
 
     public long sum(String type, String start, String end) {
+        start=clampToDataStart(start);
         StringBuilder sql = new StringBuilder("SELECT COALESCE(SUM(amount),0) FROM transactions WHERE type=?");
         List<String> args = new ArrayList<>(); args.add(type);
         if (start != null) { sql.append(" AND date>=?"); args.add(start); }
@@ -366,6 +375,7 @@ public class BudgetDb extends SQLiteOpenHelper {
     }
 
     public long sumNonRecurring(String type,String start,String end) {
+        start=clampToDataStart(start);
         String sql="SELECT COALESCE(SUM(amount),0) FROM transactions WHERE type=? AND recurring_id=0 AND date>=? AND date<=?";
         try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{type,start,end})){
             return c.moveToFirst()?c.getLong(0):0;
@@ -465,6 +475,7 @@ public class BudgetDb extends SQLiteOpenHelper {
     }
 
     public List<CategoryTotal> categoryTotals(String start, String end, String type) {
+        start=clampToDataStart(start);
         List<CategoryTotal> out = new ArrayList<>();
         String sql = "SELECT category_id, category_name, category_icon, SUM(amount) AS total FROM transactions WHERE type=? AND date>=? AND date<=? GROUP BY category_id, category_name, category_icon ORDER BY total DESC";
         try (Cursor c = getReadableDatabase().rawQuery(sql, new String[]{type, start, end})) {
