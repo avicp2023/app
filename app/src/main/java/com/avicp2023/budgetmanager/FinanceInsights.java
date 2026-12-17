@@ -14,8 +14,9 @@ public final class FinanceInsights {
     public static long projectedEndBalance(long currentBalance,long futureRecurringIncome,
                                             long futureRecurringExpenses,long averageDailyVariableSpend,
                                             int remainingDays) {
-        return currentBalance+futureRecurringIncome-futureRecurringExpenses-
-                Math.max(0,averageDailyVariableSpend)*Math.max(0,remainingDays);
+        long recurringNetChange=futureRecurringIncome-futureRecurringExpenses;
+        long remainingVariableExpenses=Math.max(0,averageDailyVariableSpend)*Math.max(0,remainingDays);
+        return currentBalance+recurringNetChange-remainingVariableExpenses;
     }
 
     public static int budgetUsagePercent(long used,long budget) {

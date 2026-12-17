@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private PinSecurity pinSecurity;
     private LinearLayout root, pageHost, bottomBar;
     private int currentTab = 0;
-    private int statisticsPeriod = 1;
+    private int statisticsPeriod = 2;
     private boolean activityReady = false;
     private boolean lockOnResume = false;
     private boolean locked = false;
@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     private String categoryDetailName = "";
     private String categoryDetailIcon = "📦";
     private String categoryDetailType = "EXPENSE";
-    private int categoryDetailPeriod = 1;
+    private int categoryDetailPeriod = 2;
     private String detailPaymentMethod = null;
     private boolean detailAggregateTypeMode = false;
     private static final int REQ_BACKUP = 7101, REQ_CSV = 7102, REQ_RESTORE = 7103, REQ_CATEGORY_ICON = 7104, REQ_EXCEL = 7105;
@@ -433,24 +433,24 @@ public class MainActivity extends Activity {
         balanceCard.addView(text(negativeBalance?"יתרה כוללת · יתרה שלילית":"יתרה כוללת",13,Color.rgb(255,235,238),false));
         balanceCard.addView(text((negativeBalance?"−":"")+money(Math.abs(balance)),30,Color.WHITE,true));
         balanceCard.addView(text("כולל יתרת פתיחה וכל התנועות שנרשמו · לחיצה לפירוט",11,Color.rgb(222,235,252),false));
-        balanceCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",3));
+        balanceCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",StatisticsPeriods.ALL));
         b.addView(balanceCard,params(-1,-2,0,0,0,14));
         View cycleIncomeCard=summaryCard("הכנסות במחזור",income,"↗",Color.rgb(53,130,111));
         View cycleExpenseCard=summaryCard("הוצאות במחזור",expense,"↘",Color.rgb(177,91,103));
-        cycleIncomeCard.setOnClickListener(v->showAggregateDetailsForPeriod("INCOME",1));
-        cycleExpenseCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",1));
+        cycleIncomeCard.setOnClickListener(v->showAggregateDetailsForPeriod("INCOME",StatisticsPeriods.MONTH));
+        cycleExpenseCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",StatisticsPeriods.MONTH));
         addSummaryPair(b,cycleIncomeCard,cycleExpenseCard,14);
         renderFinanceInsights(b,today,balance,income,expense,mBudget,cycleStart,cycleEnd);
         addText(b,"תקציבים",16,Color.rgb(18,45,86),true,0,8);
         String cycleLabel=DateFormats.display(cycleStart.toString())+" – "+DateFormats.display(cycleEnd.toString());
         View monthlyBudgetCard=budgetCard("תקציב חודשי · "+cycleLabel,mBudget,monthlyBudgetUse);
-        monthlyBudgetCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",1));
+        monthlyBudgetCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",StatisticsPeriods.MONTH));
         b.addView(monthlyBudgetCard,params(-1,-2,0,0,0,4));
         addText(b,"מחזור התקציב מתאפס בכל יום "+budgetCycleStartDay()+" בחודש. החישוב כולל תנועות שנרשמו והוראות מחזוריות הצפויות במחזור הנוכחי.",10,Color.rgb(103,122,148),false,0,10);
         addText(b,"היתרה הכוללת כוללת את כל התקופות; התקציב החודשי מתייחס למחזור התאריכים שמופיע למעלה.",10,Color.rgb(103,122,148),false,0,2);
         long yearlyExpense=db.sum("EXPENSE",yearStart,today.toString());
         View yearlyBudgetCard=budgetCard("תקציב שנתי",yBudget,yearlyExpense);
-        yearlyBudgetCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",2));
+        yearlyBudgetCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",StatisticsPeriods.YEAR));
         b.addView(yearlyBudgetCard,params(-1,-2,0,0,0,15));
         addText(b,"תנועות אחרונות",16,Color.rgb(18,45,86),true,0,8);
         List<BudgetDb.TransactionRecord> recent=db.recentTransactions(5);
@@ -466,9 +466,8 @@ public class MainActivity extends Activity {
                                        long projectedIncome,long projectedExpense,long monthlyBudget,
                                        LocalDate cycleStart,LocalDate cycleEnd) {
         LocalDate tomorrow=today.plusDays(1);
-        long futureRecurringExpenses=tomorrow.isAfter(cycleEnd)?0:Math.max(0,
-                db.sumIncludingRecurringForecast("EXPENSE",tomorrow.toString(),cycleEnd.toString())-
-                db.sum("EXPENSE",tomorrow.toString(),cycleEnd.toString()));
+        long futureRecurringExpenses=tomorrow.isAfter(cycleEnd)?0:
+                db.sumFutureRecurring("EXPENSE",tomorrow.toString(),cycleEnd.toString());
         long freeToSpend=FinanceInsights.freeToSpend(balance,futureRecurringExpenses,
                 monthlyBudget,projectedExpense);
 
@@ -477,16 +476,15 @@ public class MainActivity extends Activity {
         freeCard.addView(text(money(freeToSpend),27,freeToSpend>0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
         freeCard.addView(text("לאחר התחייבויות מחזוריות שנותרו עד סוף מחזור התקציב"+
                 (monthlyBudget>0?" ובהתחשב בתקציב המחזור.":"."),10,Color.rgb(103,122,148),false));
-        freeCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",1));
+        freeCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",StatisticsPeriods.MONTH));
         parent.addView(freeCard,params(-1,-2,0,0,0,9));
 
         int elapsedDays=(int)Math.max(1,ChronoUnit.DAYS.between(cycleStart,today)+1);
         int remainingDays=(int)Math.max(0,ChronoUnit.DAYS.between(today,cycleEnd));
         long nonRecurringExpensesToDate=db.sumNonRecurring("EXPENSE",cycleStart.toString(),today.toString());
         long averageDaily=nonRecurringExpensesToDate/elapsedDays;
-        long futureRecurringIncome=tomorrow.isAfter(cycleEnd)?0:Math.max(0,
-                db.sumIncludingRecurringForecast("INCOME",tomorrow.toString(),cycleEnd.toString())-
-                db.sum("INCOME",tomorrow.toString(),cycleEnd.toString()));
+        long futureRecurringIncome=tomorrow.isAfter(cycleEnd)?0:
+                db.sumFutureRecurring("INCOME",tomorrow.toString(),cycleEnd.toString());
         long forecastEndBalance=FinanceInsights.projectedEndBalance(balance,futureRecurringIncome,
                 futureRecurringExpenses,averageDaily,remainingDays);
 
@@ -494,14 +492,15 @@ public class MainActivity extends Activity {
         forecastCard.addView(text("תחזית ליתרה בסוף מחזור התקציב",15,Color.rgb(20,48,91),true));
         forecastCard.addView(text(money(forecastEndBalance),23,
                 forecastEndBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
-        forecastCard.addView(text("הכנסה חזויה במחזור: "+money(projectedIncome)+" · הוצאה חזויה: "+money(projectedExpense),
+        forecastCard.addView(text("הכנסות שטרם נרשמו: "+money(futureRecurringIncome)+
+                " · הוצאות שטרם נרשמו: "+money(futureRecurringExpenses),
                 11,Color.rgb(45,92,158),true));
-        forecastCard.addView(text("כולל חיובים והכנסות מחזוריים שטרם נרשמו והערכת ההוצאות המשתנות לפי הקצב עד היום.",
+        forecastCard.addView(text("הכנסות צפויות מתווספות ליתרה; הוצאות צפויות והוצאות משתנות לפי הקצב עד היום מופחתות ממנה.",
                 10,Color.rgb(103,122,148),false));
         forecastCard.addView(text("תקופה: "+DateFormats.display(cycleStart.toString())+" – "+
                 DateFormats.display(cycleEnd.toString())+" · "+remainingDays+" ימים נותרו",
                 10,Color.rgb(103,122,148),false));
-        forecastCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",1));
+        forecastCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",StatisticsPeriods.MONTH));
         parent.addView(forecastCard,params(-1,-2,0,0,0,9));
 
         renderBudgetAlerts(parent,cycleStart,cycleEnd,projectedExpense,monthlyBudget);
@@ -604,13 +603,13 @@ public class MainActivity extends Activity {
                 10,Color.rgb(103,122,148),false));
         View weeklyIncomeCard=summaryCard("הכנסות השבוע",income,"↗",Color.rgb(35,145,112));
         View weeklyExpenseCard=summaryCard("הוצאות השבוע",expense,"↘",Color.rgb(190,74,91));
-        weeklyIncomeCard.setOnClickListener(v->showAggregateDetailsForPeriod("INCOME",0));
-        weeklyExpenseCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",0));
+        weeklyIncomeCard.setOnClickListener(v->showAggregateDetailsForPeriod("INCOME",StatisticsPeriods.WEEK));
+        weeklyExpenseCard.setOnClickListener(v->showAggregateDetailsForPeriod("EXPENSE",StatisticsPeriods.WEEK));
         addSummaryPair(c,weeklyIncomeCard,weeklyExpenseCard,5);
         long net=income-expense;
         TextView weeklyNet=text("מאזן השבוע: "+money(net)+" · לחיצה לפירוט",12,
                 net>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true);
-        weeklyNet.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",0));
+        weeklyNet.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",StatisticsPeriods.WEEK));
         c.addView(weeklyNet);
         if(!categories.isEmpty()){
             BudgetDb.CategoryTotal top=categories.get(0);
@@ -1129,17 +1128,17 @@ public class MainActivity extends Activity {
         addText(b,"סטטיסטיקה",22,Color.rgb(20,48,91),true,0,3);
         addText(b,"בחר תקופה כדי לראות את הסיכום והקטגוריות",12,Color.rgb(103,122,148),false,0,10);
 
+        String[] periodLabels={"יום","שבוע","חודש","שנה"};
         LinearLayout tabs=row();
-        String[] periodLabels={"שבוע","חודש","שנה"};
         for(int i=0;i<periodLabels.length;i++){
             final int selected=i;
             TextView tab=text(periodLabels[i],13,statisticsPeriod==i?Color.WHITE:Color.rgb(45,92,158),true);
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(8),dp(10),dp(8),dp(10));
+            tab.setPadding(dp(7),dp(10),dp(7),dp(10));
             tab.setBackground(rounded(statisticsPeriod==i?Color.rgb(37,99,235):Color.WHITE,13));
             tab.setOnClickListener(v->{statisticsPeriod=selected;render();});
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);
-            if(i>0)lp.setMargins(dp(5),0,0,0);
+            if(i>0)lp.setMargins(dp(4),0,0,0);
             tabs.addView(tab,lp);
         }
         b.addView(tabs,params(-1,-2,0,0,0,12));
@@ -1148,7 +1147,7 @@ public class MainActivity extends Activity {
         LocalDate periodStart=selectedRange[0],periodEnd=selectedRange[1];
         addText(b,periodLabels[statisticsPeriod]+" · "+DateFormats.display(periodStart.toString())+
                 " – "+DateFormats.display(periodEnd.toString()),13,Color.rgb(45,92,158),true,0,8);
-        if(statisticsPeriod==1 && budgetCycleStartDay()!=1) {
+        if(statisticsPeriod==StatisticsPeriods.MONTH && budgetCycleStartDay()!=1) {
             addText(b,"החודש מחושב לפי מחזור התקציב שמתחיל ביום "+
                     budgetCycleStartDay()+" בכל חודש.",10,Color.rgb(103,122,148),false,0,8);
         }
@@ -1170,15 +1169,16 @@ public class MainActivity extends Activity {
         long overallBalance=db.balance();
         View overallBalanceCard=infoCard("יתרה כוללת · זהה למסך הראשי · לחיצה לפירוט",money(overallBalance),
                 overallBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91));
-        overallBalanceCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",3));
+        overallBalanceCard.setOnClickListener(v->showAggregateDetailsForPeriod("ALL",StatisticsPeriods.ALL));
         b.addView(overallBalanceCard,params(-1,-2,0,0,0,12));
 
         List<BudgetDb.CategoryTotal> expenseCategories=db.categoryTotalsIncludingRecurringForecast(
                 periodStart.toString(),periodEnd.toString(),"EXPENSE");
         List<BudgetDb.CategoryTotal> incomeCategories=db.categoryTotalsIncludingRecurringForecast(
                 periodStart.toString(),periodEnd.toString(),"INCOME");
-        addText(b,"חלוקת הוצאות לפי קטגוריה",16,Color.rgb(20,48,91),true,0,6);
-        addDonutSection(b,expenseCategories);
+        addText(b,"חלוקת הוצאות לפי קטגוריה · "+periodLabels[statisticsPeriod],
+                16,Color.rgb(20,48,91),true,0,6);
+        addDonutSection(b,expenseCategories,StatisticsPeriods.periodCaption(statisticsPeriod));
 
         addText(b,"הוצאות לפי אמצעי תשלום",15,Color.rgb(20,48,91),true,0,4);
         addPaymentBreakdown(b,db.paymentTotals(periodStart.toString(),periodEnd.toString(),"EXPENSE"));
@@ -1190,45 +1190,32 @@ public class MainActivity extends Activity {
         addText(b,"לחץ על כל קטגוריה או אמצעי תשלום כדי לראות תנועות ולערוך או למחוק אותן.",
                 10,Color.rgb(103,122,148),false,0,12);
 
-        LocalDate[] currentCycle=BudgetCycle.range(today,budgetCycleStartDay());
-        LocalDate[] previousCycle=BudgetCycle.previousRange(today,budgetCycleStartDay());
-        LocalDate monthStart=currentCycle[0];
-        LocalDate monthEnd=currentCycle[1];
-        LocalDate previousStart=previousCycle[0];
-        LocalDate previousEnd=previousCycle[1];
+        LocalDate[] comparisonCurrent=StatisticsPeriods.range(today,statisticsPeriod,budgetCycleStartDay());
+        LocalDate[] comparisonPrevious=StatisticsPeriods.previousRange(today,statisticsPeriod,budgetCycleStartDay());
+        LocalDate currentStart=comparisonCurrent[0],currentEnd=comparisonCurrent[1];
+        LocalDate previousStart=comparisonPrevious[0],previousEnd=comparisonPrevious[1];
         List<BudgetDb.CategoryTotal> currentExpenses=db.categoryTotalsIncludingRecurringForecast(
-                monthStart.toString(),monthEnd.toString(),"EXPENSE");
+                currentStart.toString(),currentEnd.toString(),"EXPENSE");
         List<BudgetDb.CategoryTotal> previousExpenses=db.categoryTotalsIncludingRecurringForecast(
                 previousStart.toString(),previousEnd.toString(),"EXPENSE");
         List<BudgetDb.CategoryTotal> currentIncomes=db.categoryTotalsIncludingRecurringForecast(
-                monthStart.toString(),monthEnd.toString(),"INCOME");
+                currentStart.toString(),currentEnd.toString(),"INCOME");
         List<BudgetDb.CategoryTotal> previousIncomes=db.categoryTotalsIncludingRecurringForecast(
                 previousStart.toString(),previousEnd.toString(),"INCOME");
 
-        addText(b,"השוואה למחזור הקודם",18,Color.rgb(20,48,91),true,0,4);
-        addText(b,"מחזור מלא כולל הוראות מחזוריות: "+DateFormats.display(monthStart.toString())+
-                " – "+DateFormats.display(monthEnd.toString())+" לעומת "+
+        addText(b,StatisticsPeriods.comparisonTitle(statisticsPeriod),18,Color.rgb(20,48,91),true,0,4);
+        addText(b,periodLabels[statisticsPeriod]+": "+DateFormats.display(currentStart.toString())+
+                " – "+DateFormats.display(currentEnd.toString())+" לעומת "+
                 DateFormats.display(previousStart.toString())+" – "+DateFormats.display(previousEnd.toString()),
                 11,Color.rgb(103,122,148),false,0,10);
         addText(b,"הוצאות לפי קטגוריה",15,Color.rgb(20,48,91),true,0,6);
-        addMonthlyCategoryComparison(b,currentExpenses,previousExpenses,"EXPENSE");
+        addPeriodCategoryComparison(b,currentExpenses,previousExpenses,"EXPENSE",statisticsPeriod);
         addText(b,"הכנסות לפי קטגוריה",15,Color.rgb(20,48,91),true,0,10);
-        addMonthlyCategoryComparison(b,currentIncomes,previousIncomes,"INCOME");
+        addPeriodCategoryComparison(b,currentIncomes,previousIncomes,"INCOME",statisticsPeriod);
     }
 
     private LocalDate[] statisticsDateRange(int period) {
-        LocalDate today=LocalDate.now();
-        if(period==0){
-            LocalDate start=today.with(java.time.temporal.TemporalAdjusters.previousOrSame(
-                    java.time.DayOfWeek.MONDAY));
-            return new LocalDate[]{start,start.plusDays(6)};
-        }
-        if(period==2){
-            LocalDate start=today.withDayOfYear(1);
-            return new LocalDate[]{start,start.withDayOfYear(start.lengthOfYear())};
-        }
-        if(period==3)return new LocalDate[]{LocalDate.of(1900,1,1),today};
-        return BudgetCycle.range(today,budgetCycleStartDay());
+        return StatisticsPeriods.range(LocalDate.now(),period,budgetCycleStartDay());
     }
 
     private void addPaymentBreakdown(LinearLayout parent,List<BudgetDb.PaymentTotal> totals) {
@@ -1287,15 +1274,16 @@ public class MainActivity extends Activity {
         return CategoryColorPalette.colorForIndex(index);
     }
 
-    private void addDonutSection(LinearLayout parent,List<BudgetDb.CategoryTotal> totals) {
+    private void addDonutSection(LinearLayout parent,List<BudgetDb.CategoryTotal> totals,
+                                 String periodCaption) {
         if(totals.isEmpty()) {
-            parent.addView(emptyMessage("אין הוצאות להצגה בחודש זה."));
+            parent.addView(emptyMessage("אין הוצאות להצגה בתקופה זו."));
             return;
         }
         long total=0;
         for(BudgetDb.CategoryTotal item:totals) total+=item.total;
         LinearLayout c=card();
-        c.addView(new DonutChartView(this,totals,total),
+        c.addView(new DonutChartView(this,totals,total,periodCaption),
                 params(-1,screenWidthDp()<360?190:214,0,0,0,8));
         for(int i=0;i<totals.size();i++) {
             BudgetDb.CategoryTotal item=totals.get(i);
@@ -1372,10 +1360,10 @@ public class MainActivity extends Activity {
         return result;
     }
 
-    private void addMonthlyCategoryComparison(LinearLayout parent,
+    private void addPeriodCategoryComparison(LinearLayout parent,
             List<BudgetDb.CategoryTotal> current,
             List<BudgetDb.CategoryTotal> previous,
-            String type) {
+            String type,int period) {
         List<CategoryComparison> items=mergeCategoryComparisons(current,previous,type);
         if(items.isEmpty()) {
             parent.addView(emptyMessage("אין קטגוריות להצגה."));
@@ -1400,7 +1388,7 @@ public class MainActivity extends Activity {
             entry.addView(titleLine);
 
             LinearLayout details=row();
-            TextView previousAmount=text("במחזור הקודם: "+money(item.previous),11,Color.rgb(103,122,148),false);
+            TextView previousAmount=text("בתקופה הקודמת: "+money(item.previous),11,Color.rgb(103,122,148),false);
             details.addView(previousAmount,new LinearLayout.LayoutParams(0,-2,1));
             long difference=item.current-item.previous;
             int changeColor=Color.rgb(103,122,148);
@@ -1425,7 +1413,7 @@ public class MainActivity extends Activity {
             details.addView(change);
             entry.addView(details,params(-1,-2,0,3,0,0));
             entry.setOnClickListener(v->showCategoryDetailsForPeriod(
-                    new BudgetDb.CategoryTotal(item.categoryId,item.name,item.icon,item.current),type,1));
+                    new BudgetDb.CategoryTotal(item.categoryId,item.name,item.icon,item.current),type,period));
             entry.setBackground(rounded(Color.rgb(250,252,255),10));
             container.addView(entry,params(-1,-2,0,4,0,4));
             if(i<items.size()-1)addDivider(container);
@@ -1525,8 +1513,8 @@ public class MainActivity extends Activity {
         addText(b,detailSubtitle,11,Color.rgb(103,122,148),false,0,10);
 
         LinearLayout tabs=row();
-        String[] labels={"שבוע","חודש","שנה","הכול"};
-        TextView[] tabViews=new TextView[4];
+        String[] labels={"יום","שבוע","חודש","שנה","הכול"};
+        TextView[] tabViews=new TextView[5];
         for(int i=0;i<labels.length;i++){
             final int index=i;
             TextView tab=text(labels[i],12,Color.rgb(45,92,158),true);
@@ -2098,8 +2086,8 @@ public class MainActivity extends Activity {
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");i.putExtra(Intent.EXTRA_TITLE,"nihul-taktziv-transactions-"+LocalDate.now()+".csv");startActivityForResult(i,REQ_CSV);
     }
     private void excelIntent() {
-        pendingExcelMonthRange=statisticsDateRange(1);
-        pendingExcelYearRange=statisticsDateRange(2);
+        pendingExcelMonthRange=statisticsDateRange(StatisticsPeriods.MONTH);
+        pendingExcelYearRange=statisticsDateRange(StatisticsPeriods.YEAR);
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

@@ -345,6 +345,32 @@ public class BudgetDb extends SQLiteOpenHelper {
     }
 
     /** Posted transactions plus scheduled occurrences still due later in the selected range. */
+    /** Returns only unposted future recurring occurrences of the requested type. */
+    public long sumFutureRecurring(String type,String start,String end) {
+        if(!"INCOME".equals(type)&&!"EXPENSE".equals(type))
+            throw new IllegalArgumentException("type must be INCOME or EXPENSE");
+        LocalDate from=LocalDate.parse(start);
+        LocalDate until=LocalDate.parse(end);
+        LocalDate firstFuture=LocalDate.now().plusDays(1);
+        if(from.isBefore(firstFuture))from=firstFuture;
+        if(until.isBefore(from))return 0;
+
+        long total=0;
+        for(RecurringRule rule:recurringRules()) {
+            if(!rule.active||!type.equals(rule.type))continue;
+            LocalDate due=LocalDate.parse(rule.nextDue);
+            LocalDate ruleEnd=(rule.endDate==null||rule.endDate.isEmpty())
+                    ?until:LocalDate.parse(rule.endDate);
+            LocalDate limit=ruleEnd.isBefore(until)?ruleEnd:until;
+            while(due.isBefore(from))due=nextDate(due,rule.frequency);
+            while(!due.isAfter(limit)) {
+                if(!hasRecurringTransaction(rule.id,due.toString()))total+=rule.amount;
+                due=nextDate(due,rule.frequency);
+            }
+        }
+        return total;
+    }
+
     public long sumIncludingRecurringForecast(String type,String start,String end) {
         long total=sum(type,start,end);
         LocalDate from=LocalDate.parse(start), until=LocalDate.parse(end);

@@ -13,12 +13,18 @@ import java.util.Locale;
 public final class DonutChartView extends View {
     private final List<BudgetDb.CategoryTotal> totals;
     private final long totalAmount;
+    private final String periodCaption;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     public DonutChartView(Context context, List<BudgetDb.CategoryTotal> totals, long totalAmount) {
+        this(context,totals,totalAmount,"החודש");
+    }
+    public DonutChartView(Context context, List<BudgetDb.CategoryTotal> totals, long totalAmount,
+                          String periodCaption) {
         super(context);
         this.totals = totals;
         this.totalAmount = totalAmount;
-        setContentDescription("תרשים חלוקת הוצאות לפי קטגוריה");
+        this.periodCaption=periodCaption==null?"בתקופה":periodCaption;
+        setContentDescription("תרשים חלוקת הוצאות לפי קטגוריה "+this.periodCaption);
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -58,8 +64,16 @@ public final class DonutChartView extends View {
         paint.setTextSize(textSize);
         canvas.drawText(totalLabel,cx,cy+2f*density,paint);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.NORMAL));
-        paint.setTextSize(11f*density);
+        String caption="סה״כ הוצאות "+periodCaption;
+        float captionSize=11f*density;
+        float captionMaxWidth=Math.max(76f*density,radius*1.55f);
+        while(captionSize>8f*density) {
+            paint.setTextSize(captionSize);
+            if(paint.measureText(caption)<=captionMaxWidth)break;
+            captionSize-=density;
+        }
+        paint.setTextSize(captionSize);
         paint.setColor(0xFF677A94);
-        canvas.drawText("סה״כ הוצאות החודש",cx,cy+22f*density,paint);
+        canvas.drawText(caption,cx,cy+22f*density,paint);
     }
 }
