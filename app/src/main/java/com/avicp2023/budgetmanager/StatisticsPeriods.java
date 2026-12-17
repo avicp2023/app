@@ -10,6 +10,10 @@ public final class StatisticsPeriods {
     private StatisticsPeriods() { }
 
     public static LocalDate[] range(LocalDate date,int period,int budgetCycleStartDay) {
+        return range(date,period,budgetCycleStartDay,LocalDate.of(1900,1,1));
+    }
+
+    public static LocalDate[] range(LocalDate date,int period,int budgetCycleStartDay,LocalDate dataStartDate) {
         switch(period) {
             case DAY:
                 return new LocalDate[]{date,date};
@@ -24,7 +28,9 @@ public final class StatisticsPeriods {
                 return new LocalDate[]{start,start.withDayOfYear(start.lengthOfYear())};
             }
             case ALL:
-                return new LocalDate[]{LocalDate.of(1900,1,1),date};
+                LocalDate start=dataStartDate==null?date:dataStartDate;
+                if(start.isAfter(date))start=date;
+                return new LocalDate[]{start,date};
             default:
                 throw new IllegalArgumentException("Unknown statistics period: "+period);
         }
