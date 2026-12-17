@@ -82,6 +82,30 @@ public class BudgetDb extends SQLiteOpenHelper {
 
     public void setSetting(String key, String value) { putSetting(getWritableDatabase(), key, value); }
 
+    /**
+     * The first transaction ever entered defines the beginning of this user's data.
+     * Persist it so edits/deletions and future recurring processing cannot move the baseline.
+     */
+    public String dataStartDate() {
+        String saved = getSetting("data_start_date", "");
+        if (saved != null && !saved.trim().isEmpty()) {
+            try { LocalDate.parse(saved); return saved; } catch (Exception ignored) { }
+        }
+        String first = null;
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT date FROM transactions ORDER BY _id ASC LIMIT 1", null)) {
+            if (c.moveToFirst()) first = c.getString(0);
+        }
+        if (first != null && !first.trim().isEmpty()) {
+            try {
+                LocalDate.parse(first);
+                setSetting("data_start_date", first);
+                return first;
+            } catch (Exception ignored) { }
+        }
+        return LocalDate.now().toString();
+    }
+
     public List<Category> categories(String type) {
         List<Category> out = new ArrayList<>();
         String sql = "ALL".equals(type) ? "SELECT * FROM categories ORDER BY type, name" : "SELECT * FROM categories WHERE type=? ORDER BY name";
@@ -180,7 +204,11 @@ public class BudgetDb extends SQLiteOpenHelper {
         v.put("category_name", categoryName); v.put("category_icon", categoryIcon);
         v.put("note", note); v.put("date", date); v.put("payment", payment);
         v.put("recurring_id", recurringId); v.put("recurring_due", recurringDue);
-        return getWritableDatabase().insertWithOnConflict("transactions", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+        long inserted = getWritableDatabase().insertWithOnConflict("transactions", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+        if (inserted > 0 && getSetting("data_start_date", "").trim().isEmpty()) {
+            setSetting("data_start_date", date);
+        }
+        return inserted;
     }
 
     public void updateTransaction(long id, String type, long amount, Category category, String note, String date, String payment) {
@@ -351,6 +379,8 @@ public class BudgetDb extends SQLiteOpenHelper {
             throw new IllegalArgumentException("type must be INCOME or EXPENSE");
         LocalDate from=LocalDate.parse(start);
         LocalDate until=LocalDate.parse(end);
+        LocalDate dataStart=LocalDate.parse(dataStartDate());
+        if(from.isBefore(dataStart))from=dataStart;
         LocalDate firstFuture=LocalDate.now().plusDays(1);
         if(from.isBefore(firstFuture))from=firstFuture;
         if(until.isBefore(from))return 0;
@@ -374,6 +404,8 @@ public class BudgetDb extends SQLiteOpenHelper {
     public long sumIncludingRecurringForecast(String type,String start,String end) {
         long total=sum(type,start,end);
         LocalDate from=LocalDate.parse(start), until=LocalDate.parse(end);
+        LocalDate dataStart=LocalDate.parse(dataStartDate());
+        if(from.isBefore(dataStart))from=dataStart;
         for(RecurringRule rule:recurringRules()) {
             if(!rule.active || !type.equals(rule.type))continue;
             LocalDate due=LocalDate.parse(rule.nextDue);
@@ -392,6 +424,8 @@ public class BudgetDb extends SQLiteOpenHelper {
         for(CategoryTotal item:categoryTotals(start,end,type))
             totals.put(CategoryIdentity.key(item.categoryId,item.name,item.icon),item);
         LocalDate from=LocalDate.parse(start), until=LocalDate.parse(end);
+        LocalDate dataStart=LocalDate.parse(dataStartDate());
+        if(from.isBefore(dataStart))from=dataStart;
         for(RecurringRule rule:recurringRules()) {
             if(!rule.active || !type.equals(rule.type))continue;
             LocalDate due=LocalDate.parse(rule.nextDue);
@@ -426,7 +460,8 @@ public class BudgetDb extends SQLiteOpenHelper {
     public long balance() {
         long opening = 0;
         try { opening = Long.parseLong(getSetting("opening_balance", "0")); } catch (Exception ignored) { }
-        return opening + sum("INCOME", null, null) - sum("EXPENSE", null, null);
+        String start=dataStartDate();
+        return opening + sum("INCOME", start, null) - sum("EXPENSE", start, null);
     }
 
     public List<CategoryTotal> categoryTotals(String start, String end, String type) {
@@ -537,6 +572,10 @@ public class BudgetDb extends SQLiteOpenHelper {
         LocalDate today = LocalDate.now();
         db.beginTransaction();
         try (Cursor c = db.rawQuery("SELECT * FROM recurring WHERE active=1", null)) {
+            LocalDate dataStart=LocalDate.parse(dataStartDate());
+            // Remove only auto-generated recurring occurrences before the first entered record.
+            // Manually entered transactions are never touched.
+            db.delete("transactions", "recurring_id>0 AND date<?", new String[]{dataStart.toString()});
             while (c.moveToNext()) {
                 long id = c.getLong(c.getColumnIndexOrThrow("_id"));
                 String type = c.getString(c.getColumnIndexOrThrow("type"));
@@ -549,6 +588,7 @@ public class BudgetDb extends SQLiteOpenHelper {
                 String next = c.getString(c.getColumnIndexOrThrow("next_due"));
                 String end = c.getString(c.getColumnIndexOrThrow("end_date"));
                 LocalDate due = LocalDate.parse(next);
+                while (due.isBefore(dataStart)) due=nextDate(due,frequency);
                 while (!due.isAfter(today) && (end == null || end.isEmpty() || !due.isAfter(LocalDate.parse(end)))) {
                     addTransaction(type, amount, categoryId, categoryName, categoryIcon, note, due.toString(), "הוראה קבועה", id, due.toString());
                     due = nextDate(due, frequency);
