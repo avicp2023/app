@@ -30,7 +30,7 @@ public class FinanceInsightsTest {
     }
 
     @Test public void variableExpenseForecastUsesExactAverageAndRemainingDays() {
-        assertEquals(1624924,FinanceInsights.projectedVariableExpenses(1185100,17,23));
+        assertEquals(1603371,FinanceInsights.projectedVariableExpenses(1185100,17,23));
     }
 
     @Test public void endBalanceForecastBreakdownMatchesDisplayedComponents() {
