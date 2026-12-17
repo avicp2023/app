@@ -44,4 +44,17 @@ public class StatisticsPeriodsTest {
         assertEquals(LocalDate.of(2025,1,1),previous[0]);
         assertEquals(LocalDate.of(2025,12,31),previous[1]);
     }
+    @Test public void allTimeRangeStartsAtFirstEnteredTransaction() {
+        LocalDate dataStart=LocalDate.of(2026,11,19);
+        LocalDate[] all=StatisticsPeriods.range(today,StatisticsPeriods.ALL,15,dataStart);
+        assertEquals(dataStart,all[0]);
+        assertEquals(today,all[1]);
+    }
+
+    @Test public void allTimeRangeDoesNotStartBeforeTodayWhenThereAreNoTransactions() {
+        LocalDate[] all=StatisticsPeriods.range(today,StatisticsPeriods.ALL,15,today.plusDays(5));
+        assertEquals(today,all[0]);
+        assertEquals(today,all[1]);
+    }
+
 }
