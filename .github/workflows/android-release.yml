@@ -62,7 +62,7 @@ jobs:
         run: |
           gradle --no-daemon clean :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v2.4.7.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/nihul-taktziv-v2.4.8.apk
 
       - name: Verify signature against current release
         shell: bash
@@ -85,12 +85,16 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.4.7
+          tag_name: v2.4.8
           target_commitish: budget-manager
-          name: ניהול תקציב v2.4.7
+          name: ניהול תקציב v2.4.8
           body: |
-            גרסה 2.4.7 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
+            גרסה 2.4.8 של אפליקציית ניהול תקציב לאנדרואיד 8 ומעלה.
 
+            - תאריך תחילת הנתונים נקבע אוטומטית לפי התנועה הראשונה שנשמרה באפליקציה ונשמר בהגדרות הנתונים
+            - היתרה הכוללת, פירוט כל התנועות, התחזיות והסיכומים המצטברים אינם כוללים תקופה שלפני תחילת השימוש באפליקציה
+            - חיובים מחזוריים שנוצרו בטעות לפני תאריך תחילת הנתונים נמחקים אוטומטית, ורק חיובים שנוצרו מהתאריך הזה ואילך נשמרים
+            - שינוי תאריך של הוראה מחזורית אינו יוצר עוד חיובים היסטוריים לפני תחילת הנתונים
             - תחזית סוף המחזור מציגה בנפרד יתרה נוכחית, הכנסות מחזוריות עתידיות, הוצאות מחזוריות עתידיות והוצאות משתנות משוערות
             - אומדן ההוצאות המשתנות משתמש בממוצע מדויק באגורות של ההוצאות הלא־מחזוריות שנרשמו עד היום ומספר הימים שנותרו
             - נוספו בדיקות ייעודיות לאימות חשבון התחזית מול רכיבי הפירוט, כולל תרחיש מספרי מלא
@@ -175,7 +179,7 @@ jobs:
             - לחיצה על סיכומי הכנסות, הוצאות ומאזן פותחת פירוט תנועות מלא לתקופה הנבחרת
             - ברירת המחדל בהוספת הוצאה היא קטגוריית מזון וקניות, ובהוספת הכנסה הכנסה נוספת
             - הזנת תאריך DD/MM ללא שנה משתמשת אוטומטית בשנה הנוכחית
-          files: dist/nihul-taktziv-v2.4.7.apk
+          files: dist/nihul-taktziv-v2.4.8.apk
           make_latest: true
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
