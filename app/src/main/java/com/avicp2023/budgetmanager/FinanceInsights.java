@@ -1,5 +1,8 @@
 package com.avicp2023.budgetmanager;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 /** Small, deterministic calculations used by the dashboard finance insights. */
 public final class FinanceInsights {
     private FinanceInsights() { }
@@ -17,6 +20,25 @@ public final class FinanceInsights {
         long recurringNetChange=futureRecurringIncome-futureRecurringExpenses;
         long remainingVariableExpenses=Math.max(0,averageDailyVariableSpend)*Math.max(0,remainingDays);
         return currentBalance+recurringNetChange-remainingVariableExpenses;
+    }
+
+    /** Projects remaining non-recurring variable expenses using the exact average (in cents). */
+    public static long projectedVariableExpenses(long nonRecurringExpensesToDate,
+                                                 int elapsedDays,int remainingDays) {
+        if(nonRecurringExpensesToDate<=0||elapsedDays<=0||remainingDays<=0)return 0;
+        return BigDecimal.valueOf(nonRecurringExpensesToDate)
+                .multiply(BigDecimal.valueOf(remainingDays))
+                .divide(BigDecimal.valueOf(elapsedDays),0,RoundingMode.HALF_UP)
+                .longValue();
+    }
+
+    /** Transparent month-end formula: balance + future income - future expenses - variable estimate. */
+    public static long projectedEndBalanceWithVariableExpenses(long currentBalance,
+                                                               long futureRecurringIncome,
+                                                               long futureRecurringExpenses,
+                                                               long remainingVariableExpenses) {
+        return currentBalance+futureRecurringIncome-futureRecurringExpenses-
+                Math.max(0,remainingVariableExpenses);
     }
 
     public static int budgetUsagePercent(long used,long budget) {

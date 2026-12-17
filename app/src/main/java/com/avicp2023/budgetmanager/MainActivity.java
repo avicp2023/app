@@ -482,20 +482,25 @@ public class MainActivity extends Activity {
         int elapsedDays=(int)Math.max(1,ChronoUnit.DAYS.between(cycleStart,today)+1);
         int remainingDays=(int)Math.max(0,ChronoUnit.DAYS.between(today,cycleEnd));
         long nonRecurringExpensesToDate=db.sumNonRecurring("EXPENSE",cycleStart.toString(),today.toString());
-        long averageDaily=nonRecurringExpensesToDate/elapsedDays;
         long futureRecurringIncome=tomorrow.isAfter(cycleEnd)?0:
                 db.sumFutureRecurring("INCOME",tomorrow.toString(),cycleEnd.toString());
-        long forecastEndBalance=FinanceInsights.projectedEndBalance(balance,futureRecurringIncome,
-                futureRecurringExpenses,averageDaily,remainingDays);
+        long remainingVariableExpenses=FinanceInsights.projectedVariableExpenses(
+                nonRecurringExpensesToDate,elapsedDays,remainingDays);
+        long forecastEndBalance=FinanceInsights.projectedEndBalanceWithVariableExpenses(balance,
+                futureRecurringIncome,futureRecurringExpenses,remainingVariableExpenses);
 
         LinearLayout forecastCard=card();
         forecastCard.addView(text("תחזית ליתרה בסוף מחזור התקציב",15,Color.rgb(20,48,91),true));
         forecastCard.addView(text(money(forecastEndBalance),23,
                 forecastEndBalance>=0?Color.rgb(35,145,112):Color.rgb(190,74,91),true));
-        forecastCard.addView(text("הכנסות שטרם נרשמו: "+money(futureRecurringIncome)+
-                " · הוצאות שטרם נרשמו: "+money(futureRecurringExpenses),
+        forecastCard.addView(text("יתרה נוכחית: "+money(balance),11,Color.rgb(45,92,158),true));
+        forecastCard.addView(text("הכנסות מחזוריות שטרם נרשמו: +"+money(futureRecurringIncome),
                 11,Color.rgb(45,92,158),true));
-        forecastCard.addView(text("הכנסות צפויות מתווספות ליתרה; הוצאות צפויות והוצאות משתנות לפי הקצב עד היום מופחתות ממנה.",
+        forecastCard.addView(text("הוצאות מחזוריות שטרם נרשמו: −"+money(futureRecurringExpenses),
+                11,Color.rgb(45,92,158),true));
+        forecastCard.addView(text("הוצאות משתנות משוערות עד סוף המחזור: −"+money(remainingVariableExpenses),
+                11,Color.rgb(177,91,103),true));
+        forecastCard.addView(text("הוצאות משתנות מחושבות לפי ממוצע ההוצאות שאינן מחזוריות שנרשמו עד היום, כפול מספר הימים שנותרו.",
                 10,Color.rgb(103,122,148),false));
         forecastCard.addView(text("תקופה: "+DateFormats.display(cycleStart.toString())+" – "+
                 DateFormats.display(cycleEnd.toString())+" · "+remainingDays+" ימים נותרו",
@@ -1828,7 +1833,7 @@ public class MainActivity extends Activity {
         backup.addView(actionButton("ייצוא תנועות ל־CSV",Color.rgb(26,83,166),()->csvIntent()),params(-1,dp(45),0,dp(8),0,0));
         backup.addView(actionButton("שחזור מגיבוי",Color.rgb(103,122,148),()->restoreIntent()),params(-1,dp(45),0,dp(8),0,0));
         b.addView(backup,params(-1,-2,0,0,0,12));
-        b.addView(infoCard("גרסה","ניהול תקציב 2.4.6",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
+        b.addView(infoCard("גרסה","ניהול תקציב 2.4.7",Color.rgb(31,103,210)),params(-1,-2,0,0,0,10));
         addText(b,"הנתונים נשמרים מקומית בלבד. האפליקציה אינה דורשת הרשאת אינטרנט.",11,Color.rgb(103,122,148),false,0,10);
     }
 
